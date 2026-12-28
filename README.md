@@ -4,7 +4,7 @@
 
 # AuthPeek
 
-**2-step verification codes in Chrome that fill themselves in.**
+**2-step verification codes in Chrome, one click from the login page.**
 
 An authenticator that lives in your browser: the same 6-digit codes as Google Authenticator,
 filled into login pages for you. Encrypted with your password, synced with your Google account,
@@ -58,8 +58,10 @@ light and dark themes, and export to standard `otpauth://` links whenever you wa
 
 ## What's new in 1.3
 
+- **Automatic filling is off until you turn it on** (1.3.1): Settings → Fill codes automatically. If
+  you already changed any setting, yours stay as they are.
 - **No more lockout loops.** If a site rejects a code and reloads, AuthPeek used to fill it again
-  and again until the site locked the account. Now it fills a code by itself once per account and
+  and again until the site locked the account. Now, with automatic filling on, it fills a code by itself once per account and
   site in 10 minutes (and at most 3 times per site); after that a small card on the page offers the
   code, and you fill it with one click. "Press Verify" only presses when the code is still in the box
   and the page hasn't already sent it.

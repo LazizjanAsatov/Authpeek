@@ -9,7 +9,7 @@ import { WINDOW_MS, MAX_AUTO_PER_SITE } from './attempts.js';
 const WINDOW_TEXT = `${WINDOW_MS / 60_000} minutes`;
 
 export const OLD_VERSIONS_WARNING =
-  'Update AuthPeek on your other computers to 1.3 first. Once Whitelisted IPs has been used, older versions can\'t unlock.';
+  'Update AuthPeek on your other computers to 1.3.1 first. Once Whitelisted IPs has been used, versions before 1.3 can\'t unlock, and 1.3.0 lets anyone with the password change this list from any network.';
 export const OLD_VERSIONS_NOTE = 'Computers with AuthPeek older than 1.3 can\'t unlock this vault.';
 // Turning the list off doesn't make the vault readable by 1.1.x again (the check stays in the new form).
 export const OLD_VERSIONS_STILL = 'Computers with AuthPeek older than 1.3 still won\'t be able to unlock this vault.';

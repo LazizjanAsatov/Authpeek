@@ -361,8 +361,8 @@ const slides = [
     'The same codes as Google Authenticator, one click from any tab. Pin the ones you use most, or share a code for a few minutes with a link.',
     `<div class="stage pair">${popupHtml('share', 320, 'back')}${popupHtml('list', 360, 'front')}
       <div class="tag"><i></i>Share codes as a link that expires</div></div>`],
-  ['2-autofill', 'Codes fill in by themselves',
-    'On sites you’ve linked, the code goes in the moment the page asks: one box or six.',
+  ['2-autofill', 'One click fills the code',
+    'One box or six. Want it hands-free? Turn on automatic filling in Settings, and linked sites are filled the moment they ask.',
     windowHtml('autofill', '/signin/verify')],
   ['3-accounts', 'Two accounts on one site? It picks the right one',
     'AuthPeek matches the username you signed in with. When it can’t tell, it asks instead of guessing.',
@@ -415,7 +415,7 @@ await render(440, 280, `<style>${fonts}
   .code i { width: 64px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff 70%, rgb(255 255 255 / .3) 70%); }
 </style>
   <div class="top"><img src="${icon}" alt=""><div class="name">AuthPeek</div></div>
-  <div class="line">2-step codes in Chrome that fill themselves in.</div>
+  <div class="line">2-step codes in Chrome, one click from the login page.</div>
   <div class="code">482 913<i></i></div>`, join(out, 'promo-small-440x280.png'));
 
 // Marquee promo tile (1400×560): used when the store features the extension
@@ -433,7 +433,7 @@ await render(1400, 560, `<style>${fonts}
 </style>
   <div>
     <div class="top"><img src="${icon}" alt=""><div class="name">AuthPeek</div></div>
-    <h1>2-step codes that fill themselves in</h1>
+    <h1>2-step codes, one click from the login page</h1>
     <p>An authenticator in Chrome: encrypted, synced with your Google account, no servers. Share a code with a link that expires.</p>
   </div>
   <div class="shot"><img src="${shot('list')}" alt=""></div>`, join(out, 'promo-marquee-1400x560.png'));

@@ -13,7 +13,7 @@ npm run package
 ```
 
 - Bump `version` in `extension/manifest.json` and `package.json` together (they must match).
-- Commit, then tag: `git tag v1.3.0`.
+- Commit, then tag: `git tag v1.3.1`.
 - Upload: `dist/authpeek.zip` (Chrome Web Store, and Edge Add-ons if you list there).
 - The store name and summary come from the manifest's `name` and `description`, so changing either one
   (as 1.2.0 did) means uploading a new version; they can't be edited in the dashboard alone.

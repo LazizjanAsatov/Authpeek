@@ -1,4 +1,4 @@
-# Chrome Web Store listing (1.3.0)
+# Chrome Web Store listing (1.3.1)
 
 The name and summary live in `extension/manifest.json` (`name`, `description`), so changing them means
 uploading a new version. Copy the two strings below into the manifest verbatim.
@@ -22,8 +22,8 @@ Add accounts
 • Import from Google Authenticator™ with its Transfer accounts QR
 
 Auto-fill
-• One click fills the code, whether the page has one box or six
-• Want it hands-free? Turn on "Fill codes automatically" in Settings (off by default) and linked sites are filled the moment they ask
+• One click fills it in, whether the page has one box or six
+• Want it hands-free? Turn on automatic filling in Settings (off by default) and linked sites are filled the moment they ask
 • Two accounts on one site? AuthPeek picks the one matching the username you signed in with, or asks
 • Shortcut Alt+Shift+O, or right-click any box and choose AuthPeek
 • Type to search by service, account, site or initials ("aws"); pin the ones you use most
@@ -56,12 +56,13 @@ node -e "const t=require('fs').readFileSync('docs/store-listing.md','utf8');cons
 ```
 
 ## What's new in 1.3
-Paste at the end of the description when uploading 1.3.0 (it is outside the Description section above,
+Paste at the end of the description when uploading 1.3.1 (it is outside the Description section above,
 so it isn't in its keyword count; re-count if you merge them: it adds 4 uses of "code").
 
 What's new in 1.3
-• No more lockout loops: if a site rejects a code and reloads, AuthPeek no longer fills it again and again. It fills once per account and site in 10 minutes, then shows a small card that offers the code, filled with one click.
-• Whitelisted IPs: show, fill, share and export codes only on the networks you list (office, VPN, or an internal https:// address). The list can only be changed from a network on it, with your password; if the network can't be checked, codes stay hidden.
+• Automatic filling is now off until you turn it on in Settings. If you already changed any setting, yours stay as they are.
+• No more lockout loops: if a site rejects a code and reloads, AuthPeek no longer fills it again and again. With automatic filling on, it fills once per account and site in 10 minutes, then shows a small card that offers the code, filled with one click.
+• Whitelisted IPs: show, fill, share and export codes only on the networks you list (office, VPN, or an internal https:// address). The list can only be changed from a network on it, with your password; if the network can't be checked, codes stay hidden. Backups carry the list and only restore on one of its networks.
 • Fills go only to the site they were picked for, never to an embedded frame from another site.
 • Rewritten privacy policy and new terms of use.
 
@@ -76,7 +77,7 @@ Generate time-based one-time passwords (2-step verification codes) and fill them
 - **storage**: Saves the user's encrypted accounts, the encrypted Whitelisted IPs list and the settings (sync storage); keeps the unlock key, a short fill log (which account was filled on which site, never the code) and the last network check in memory (session storage). If the user turns off password prompts, the key is kept in local storage on that computer only.
 - **contextMenus**: Adds "AuthPeek" to the right-click menu of editable fields so the user can fill a code into a chosen field.
 - **activeTab**: Captures the visible tab only when the user clicks "Scan this page" in the popup, to read a 2FA setup QR code. The capture is decoded locally and discarded.
-- **Host permissions (http/https)**: Runs the content script that detects verification-code fields on login pages so the code can be filled automatically, and lets the keyboard shortcut and right-click menu read the current tab's address to pick the account linked to that site. It looks at form fields; on pages with a code field it also reads usernames and email addresses shown on the page to pick the right account. Nothing from the page is stored or transmitted. The extension also requests Cloudflare's public trace endpoint (www.cloudflare.com and 1.1.1.1, /cdn-cgi/trace) for the clock check and the optional Whitelisted IPs check, and, only if the user adds one, an internal https:// address of their own.
+- **Host permissions (http/https)**: Runs the content script that detects verification-code fields on login pages so the code can be filled when the user clicks Fill, or automatically if the user turns that on (it is off by default), and lets the keyboard shortcut and right-click menu read the current tab's address to pick the account linked to that site. It looks at form fields; on pages with a code field it also reads usernames and email addresses shown on the page to pick the right account. Nothing from the page is stored or transmitted. The extension also requests Cloudflare's public trace endpoint (www.cloudflare.com and 1.1.1.1, /cdn-cgi/trace) for the clock check and the optional Whitelisted IPs check, and, only if the user adds one, an internal https:// address of their own.
 
 ## Data usage disclosures
 - Collects: authentication information (2FA secret keys) — stored encrypted in the user's own Chrome sync storage only; not transmitted to the developer.
