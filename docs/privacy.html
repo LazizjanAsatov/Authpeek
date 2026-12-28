@@ -24,7 +24,7 @@
 <body>
   <main>
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated 25 November 2026 · applies to AuthPeek 1.3 and later</p>
+    <p class="updated">Last updated 28 December 2026 · applies to AuthPeek 1.3.1 and later</p>
 
     <p>AuthPeek is a two-step verification (authenticator) extension for Chrome. It has no servers and no accounts of its own: what it keeps lives in your browser profile and, if you use sync, in your browser's sync storage (Chrome sync with your Google account), with your accounts and whitelist encrypted by your password. This policy says exactly what it handles, where that goes, and how to remove it. See also the <a href="terms.html">terms of use</a>.</p>
 
@@ -78,7 +78,7 @@
 
     <h2>Backups and exports</h2>
     <ul>
-      <li>Backup files and backup text are made on your computer and encrypted with your password. You decide where they go. Backups contain your accounts, not your whitelisted IPs list.</li>
+      <li>Backup files and backup text are made on your computer and encrypted with your password. You decide where they go. Backups contain your accounts and, if you use one, your whitelisted IPs list, all encrypted. A backup with a list only restores on one of its networks.</li>
       <li>"Export as links" shows your accounts as plain otpauth:// links after you enter your password. That export is not encrypted and is never saved unless you choose to.</li>
       <li>"Move to another app" shows one account's otpauth:// link and its QR code on your screen, after you enter your password, so a phone can scan it. That link contains the secret key. It is shown only when you ask for it, removed from the screen when you leave that view, and never saved.</li>
       <li>When Whitelisted IPs is on, backups, exports and the setup QR code only work on a whitelisted network.</li>
@@ -101,7 +101,7 @@
     </ul>
 
     <h2>Whitelisted IPs is a guardrail</h2>
-    <p>The whitelist keeps codes off networks you haven't approved. It is not a lock against someone who knows your AuthPeek password: they can still move your keys to another app.</p>
+    <p>The whitelist keeps codes off networks you haven't approved. From any other network the list can't be changed or turned off, accounts can't be edited or deleted and the password can't be changed, even by someone who knows it. It is not a complete lock against someone who knows your AuthPeek password: on a listed network they can change the list or move your keys to another app, and with technical skill they can decrypt this browser's copy without AuthPeek.</p>
 
     <h2>Removing your data</h2>
     <p>Delete accounts in AuthPeek, or uninstall it. Uninstalling removes AuthPeek's data from this computer. To remove the synced copy as well, delete your accounts first, or clear synced data in your Google account's Chrome sync settings. Memory-only data is gone when the browser closes. A share link you sent stops showing codes once they run out.</p>

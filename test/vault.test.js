@@ -156,7 +156,7 @@ test('lockMinutes 0 keeps the vault unlocked until the browser closes', async ()
   let clock = 0;
   const vault = createVault({ sync: memoryArea(), session: memoryArea(), iterations: 1000, now: () => clock });
   await vault.setup('pw');
-  await vault.saveSettings({ lockMinutes: 0 });
+  await vault.saveSettings({ lockMinutes: 0 }, 'pw');
   clock = 1e9;
   assert.equal(await vault.isUnlocked(), true);
 });
@@ -198,7 +198,7 @@ test('with "never ask" the vault stays unlocked after Chrome restarts', async ()
   const env = setup();
   await env.vault.setup('pw');
   await env.vault.addAccounts([github]);
-  await env.vault.saveSettings({ lockMinutes: -1 });
+  await env.vault.saveSettings({ lockMinutes: -1 }, 'pw');
 
   const after = restart(env);
   assert.equal(await after.isUnlocked(), true);
@@ -210,7 +210,7 @@ test('"never ask" ignores the idle timeout', async () => {
   const env = setup();
   const vault = createVault({ sync: env.sync, session: env.session, local: env.local, iterations: 1000, now: () => clock });
   await vault.setup('pw');
-  await vault.saveSettings({ lockMinutes: -1 });
+  await vault.saveSettings({ lockMinutes: -1 }, 'pw');
   clock = 1e12;
   assert.equal(await vault.isUnlocked(), true);
 });
@@ -218,7 +218,7 @@ test('"never ask" ignores the idle timeout', async () => {
 test('another computer with "never ask" still needs the password once', async () => {
   const env = setup();
   await env.vault.setup('pw');
-  await env.vault.saveSettings({ lockMinutes: -1 });
+  await env.vault.saveSettings({ lockMinutes: -1 }, 'pw');
 
   const other = createVault({ sync: env.sync, session: memoryArea(), local: memoryArea(), iterations: 1000 });
   assert.equal(await other.isUnlocked(), false);
@@ -229,7 +229,7 @@ test('another computer with "never ask" still needs the password once', async ()
 test('turning "never ask" off forgets the saved key', async () => {
   const env = setup();
   await env.vault.setup('pw');
-  await env.vault.saveSettings({ lockMinutes: -1 });
+  await env.vault.saveSettings({ lockMinutes: -1 }, 'pw');
   await env.vault.saveSettings({ lockMinutes: 15 });
   assert.equal(env.local.data.size, 0);
   assert.equal(await restart(env).isUnlocked(), false);
@@ -238,7 +238,7 @@ test('turning "never ask" off forgets the saved key', async () => {
 test('locking by hand forgets the saved key until the next unlock', async () => {
   const env = setup();
   await env.vault.setup('pw');
-  await env.vault.saveSettings({ lockMinutes: -1 });
+  await env.vault.saveSettings({ lockMinutes: -1 }, 'pw');
   await env.vault.lock();
   assert.equal(await env.vault.isUnlocked(), false);
   assert.equal(await restart(env).isUnlocked(), false);
@@ -250,7 +250,7 @@ test('locking by hand forgets the saved key until the next unlock', async () => 
 test('a password change elsewhere also invalidates a saved "never ask" key', async () => {
   const env = setup();
   await env.vault.setup('old');
-  await env.vault.saveSettings({ lockMinutes: -1 });
+  await env.vault.saveSettings({ lockMinutes: -1 }, 'old');
   const other = createVault({ sync: env.sync, session: memoryArea(), local: memoryArea(), iterations: 1000 });
   await other.unlock('old');
   await other.changePassword('old', 'new');
@@ -262,7 +262,7 @@ test('a password change elsewhere also invalidates a saved "never ask" key', asy
 
 test('settings have defaults and can be changed', async () => {
   const { vault } = setup();
-  assert.deepEqual(await vault.getSettings(), { autoFill: true, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' });
+  assert.deepEqual(await vault.getSettings(), { autoFill: false, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' });
   await vault.saveSettings({ autoSubmit: true });
   assert.equal((await vault.getSettings()).autoSubmit, true);
 });
@@ -274,6 +274,6 @@ test('the theme follows the system until one is chosen', async () => {
   assert.equal((await vault.getSettings()).theme, 'dark');
   // Settings saved before there was a theme still read as System.
   const { sync, vault: older } = setup();
-  await sync.set({ settings: { autoFill: false } });
+  await sync.set({ settings: { autoFill: true } });
   assert.equal((await older.getSettings()).theme, 'system');
 });

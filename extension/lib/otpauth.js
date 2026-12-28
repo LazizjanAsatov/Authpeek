@@ -42,7 +42,8 @@ export function parseOtpauthUri(uri) {
 
   if (!ALGORITHMS.includes(algorithm)) throw new Error(`Unsupported algorithm ${algorithm}`);
   if (!steam && ![6, 7, 8].includes(digits)) throw new Error(`Unsupported digit count ${digits}`);
-  if (!(period > 0)) throw new Error(`Invalid period ${period}`);
+  // Real services use 30 or 60 seconds. A tiny one would make AuthPeek compute endless codes.
+  if (!Number.isInteger(period) || period < 15 || period > 300) throw new Error(`Unsupported period ${period}`);
 
   const account = { issuer, label: name, secret: normalizeSecret(params.get('secret')), digits, period, algorithm };
   if (steam) account.encoder = 'steam';

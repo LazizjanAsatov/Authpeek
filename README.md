@@ -4,7 +4,7 @@
 
 # AuthPeek
 
-**2-step verification codes in Chrome that fill themselves in.**
+**2-step verification codes in Chrome, one click from the login page.**
 
 An authenticator that lives in your browser: the same 6-digit codes as Google Authenticator,
 filled into login pages for you. Encrypted with your password, synced with your Google account,
@@ -20,8 +20,9 @@ no servers.
 
 Every 2-step login goes the same way: find your phone, unlock it, open the authenticator, scroll
 to the right account, read six digits, type them before the timer runs out. AuthPeek does that
-last part for you. You link an account to a site once, and from then on the code is in the box
-before you'd have found your phone.
+last part for you. You link an account to a site once, and from then on one click fills the code.
+Turn on **Fill codes automatically** in Settings (off by default) and it's in the box before you'd
+have found your phone.
 
 ## What it does
 
@@ -57,15 +58,22 @@ light and dark themes, and export to standard `otpauth://` links whenever you wa
 
 ## What's new in 1.3
 
+- **Automatic filling is off until you turn it on** (1.3.1): Settings → Fill codes automatically. If
+  you already changed any setting, yours stay as they are.
 - **No more lockout loops.** If a site rejects a code and reloads, AuthPeek used to fill it again
-  and again until the site locked the account. Now it fills a code by itself once per account and
+  and again until the site locked the account. Now, with automatic filling on, it fills a code by itself once per account and
   site in 10 minutes (and at most 3 times per site); after that a small card on the page offers the
   code, and you fill it with one click. "Press Verify" only presses when the code is still in the box
   and the page hasn't already sent it.
 - **Whitelisted IPs.** Settings → Whitelisted IPs: list your office or VPN addresses (or an internal
   https:// address), and codes are shown, filled, copied, shared and exported only on those networks.
-  Every change needs your password, the list syncs encrypted with your accounts, and if the network
-  can't be checked, codes stay hidden.
+  The list can only be changed or turned off from a network on it, with your password, so nobody can
+  add their own IP from outside. It syncs encrypted with your accounts, goes along in backups, and if
+  the network can't be checked, codes stay hidden. If every listed address changes, the codes can't be
+  opened again: list a second network and keep each site's recovery codes.
+- **Safer by default** (1.3.1). Codes are never filled on plain http:// pages (except on this computer
+  itself). Automatic filling works on the exact site you linked; its subdomains take one click first.
+  Asking for your password less often takes your password.
 - **Codes only go to the site they're for.** Auto-fill, the popup, the right-click menu and
   Alt+Shift+O name the site with every code, and a page on any other site, such as an embedded frame,
   refuses it.

@@ -2,6 +2,7 @@
 import { decodeBase32 } from './base32.js';
 import { generateTotp } from './totp.js';
 import { createVault } from './vault.js';
+import { netCheck } from './netcheck.js';
 import { TIME_URL, offsetFromTrace, usableOffset } from './clock.js';
 
 // ---------- clock correction (see clock.js) ----------
@@ -87,7 +88,7 @@ export async function codeToFill(account, settings) {
 
 export const displayName = (a) => (a.issuer && a.label ? `${a.issuer} (${a.label})` : a.issuer || a.label || 'Account');
 
-export const openVault = () => createVault({ sync: chrome.storage.sync, session: chrome.storage.session, local: chrome.storage.local });
+export const openVault = () => createVault({ sync: chrome.storage.sync, session: chrome.storage.session, local: chrome.storage.local, check: netCheck });
 
 // The username typed earlier in a tab's login (memory only, cleared when Chrome closes),
 // used to tell apart several accounts on the same site.

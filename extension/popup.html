@@ -114,7 +114,7 @@
       </div>
 
       <div class="stack" data-pane="scan" id="pane-scan" role="tabpanel" aria-labelledby="tab-scan">
-        <p class="lead">Open the page that shows the QR code or setup link, then scan it here. If you scan a site's own setup page, auto-fill is switched on for that site.</p>
+        <p class="lead">Open the page that shows the QR code or setup link, then scan it here. If you scan a site's own setup page, the account is linked to that site.</p>
         <button class="btn primary block" id="btn-scan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
           Scan this page
@@ -180,9 +180,9 @@
           <small>Learned when you picked this account by hand.</small>
         </div>
         <div class="field">
-          <span>Auto-fill on these sites</span>
+          <span>Linked sites</span>
           <div class="chips" id="edit-sites"></div>
-          <small id="edit-sites-empty">Not linked to any site yet. Codes are only filled automatically on sites you link.</small>
+          <small id="edit-sites-empty">Not linked to any site yet. AuthPeek offers this account on sites you link, and fills its code there by itself only if you turn that on in Settings.</small>
           <div><button type="button" class="btn" id="btn-link-site" hidden></button></div>
         </div>
         <p class="msg" id="edit-msg" role="status"></p>

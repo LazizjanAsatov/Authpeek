@@ -34,7 +34,7 @@
     "description": "Open-source authenticator extension for Chrome that generates 2FA codes and fills them into login pages. Encrypted sync across browsers, no servers.",
     "applicationCategory": "SecurityApplication",
     "operatingSystem": "Chrome",
-    "softwareVersion": "1.3.0",
+    "softwareVersion": "1.3.1",
     "dateModified": "2026-11-25",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "url": "https://lazizjanasatov.github.io/Authpeek/",
@@ -209,8 +209,8 @@
   <main>
     <div class="hero">
       <img class="icon" src="icon128.png" alt="">
-      <h1>2-step verification codes in Chrome that fill themselves in.</h1>
-      <p class="tagline">An authenticator that lives in your browser: the same 6-digit codes as Google Authenticator™, filled into login pages for you. Encrypted with your password, synced with your Google account, no servers.</p>
+      <h1>2-step verification codes in Chrome, one click from the login page.</h1>
+      <p class="tagline">An authenticator that lives in your browser: the same 6-digit codes as Google Authenticator™, filled into login pages with one click, or by themselves if you turn that on. Encrypted with your password, synced with your Google account, no servers.</p>
       <div class="actions">
         <a class="btn lg primary" href="https://github.com/LazizjanAsatov/Authpeek#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Install</a>
         <a class="btn lg" href="https://github.com/LazizjanAsatov/Authpeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5l-3 14"/></svg>Source on GitHub</a>
@@ -224,7 +224,7 @@
     <section class="split">
       <h2>Why</h2>
       <div class="body">
-      <p>Every 2-step login goes the same way: find your phone, unlock it, open the authenticator, scroll to the right account, read six digits, type them before the timer runs out. AuthPeek does that last part for you. You link an account to a site once, and from then on the code is in the box before you'd have found your phone.</p>
+      <p>Every 2-step login goes the same way: find your phone, unlock it, open the authenticator, scroll to the right account, read six digits, type them before the timer runs out. AuthPeek does that last part for you. You link an account to a site once, and from then on one click fills the code. Turn on "Fill codes automatically" in Settings (off by default) and it's in the box before you'd have found your phone.</p>
       </div>
     </section>
 
@@ -271,8 +271,8 @@
       <ul class="safe">
         <li><b>Encrypted before it's saved.</b> Each account is encrypted with AES-256-GCM using a key derived from your password (PBKDF2-SHA256, 600,000 rounds). Your password is never stored. Chrome sync carries only the encrypted data, so Google can't read it.</li>
         <li><b>No servers.</b> Nothing is sent to the developer or anyone else. The only network requests go to Cloudflare's public trace service: an optional clock check, and, if you turn on Whitelisted IPs, a check of this computer's public IP.</li>
-        <li><b>No lockout loops.</b> AuthPeek fills a code by itself once per account and site in 10 minutes. If the site rejects it and reloads, AuthPeek only suggests the code instead of trying again and getting your account locked.</li>
-        <li><b>Whitelisted IPs, if you want them.</b> Codes show, fill, share and export only on the networks you list, such as your office or VPN. Every change to the list needs your password, and if the check can't run, codes stay hidden.</li>
+        <li><b>No lockout loops.</b> Automatic filling is off until you turn it on. With it on, AuthPeek fills a code by itself once per account and site in 10 minutes. If the site rejects it and reloads, AuthPeek only suggests the code instead of trying again and getting your account locked.</li>
+        <li><b>Whitelisted IPs, if you want them.</b> Codes show, fill, share and export only on the networks you list, such as your office or VPN. The list can only be changed from a network on it, with your password, and if the check can't run, codes stay hidden.</li>
         <li><b>No look-alike fills.</b> A code is only filled on the exact site you linked (or its subdomains), so a phishing page at a similar address gets nothing.</li>
         <li><b>Open source.</b> Everything above can be checked in the <a href="https://github.com/LazizjanAsatov/Authpeek/tree/main/extension">code</a>.</li>
       </ul>
@@ -352,7 +352,7 @@
           </tr>
           <tr>
             <th scope="row">Auto-fills the code into the page</th>
-            <td class="us" data-th="AuthPeek">Yes, automatically on linked sites</td>
+            <td class="us" data-th="AuthPeek">Yes, with one click, or automatically on linked sites if you turn it on</td>
             <td data-th="Google Authenticator">No Chrome version</td>
             <td data-th="Authenticator">Yes, with a keyboard command</td>
             <td data-th="Bitwarden">Yes</td>
@@ -396,7 +396,7 @@
       <a href="https://github.com/LazizjanAsatov/Authpeek/issues">Report a bug</a>
       <a href="https://buymeacoffee.com/iamlazizjon">Buy me a coffee</a>
       <span>Free, no ads, no tracking.</span>
-      <span>Last updated 25 November 2026 · version 1.3.0</span>
+      <span>Last updated 28 December 2026 · version 1.3.1</span>
       <p>Google Authenticator and Chrome are trademarks of Google LLC. Other names are trademarks of their owners; AuthPeek is not affiliated with them.</p>
     </footer>
   </main>

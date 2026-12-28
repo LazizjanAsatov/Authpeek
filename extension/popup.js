@@ -2,7 +2,7 @@ import { openVault, codeFor, fillMoment, displayName, typedUsername, correctedNo
 import { driftMessage } from './lib/clock.js';
 import { pickAccount, manualPickPatch } from './lib/identity.js';
 import { matchesQuery, displayOrder } from './lib/search.js';
-import { hostOf, siteForHost, accountsForHost, suggestedAccounts } from './lib/sites.js';
+import { hostOf, isSecureUrl, linkedExactly, siteForHost, accountsForHost, suggestedAccounts } from './lib/sites.js';
 import { parseLinks, findOtpLinks, parseOtpauthUri, normalizeSecret, normalizeSteamSecret, toOtpauthUri } from './lib/otpauth.js';
 import { codesForWindow, encodeShare, decodeShare, shareUrl, shareFragmentFromText, currentCode, isExpired } from './lib/share.js';
 import { DONATE_URL } from './lib/config.js';
@@ -21,7 +21,8 @@ const $ = (sel) => document.querySelector(sel);
 const state = {
   tab: null,
   host: null,
-  pageHasField: false,
+  pageHasField: false, // a code box AuthPeek may fill
+  insecureField: false, // a code box on a plain http page: never filled
   hints: [], // usernames shown on the page
   typed: '', // username typed earlier in this tab's login
   accounts: [],
@@ -36,6 +37,7 @@ const state = {
   // Whitelisted IPs: codes are only made while this says allowed (fails closed until checked).
   access: { allowed: false, reason: 'error', ips: [] },
   accessAt: 0,
+  autoFill: false, // "Fill codes automatically" (off by default), read when the list opens
   recentFill: null, // the refusal (attempts.canAutoFill) when the page's account can't be auto-filled now
 };
 
@@ -162,7 +164,9 @@ async function readTab() {
   if (!state.host) return;
   // Only frames on this tab's host answer (a third-party frame's field can't be filled from here).
   const reply = await chrome.tabs.sendMessage(state.tab.id, { type: 'otp:status', host: state.host }).catch(() => null);
-  state.pageHasField = Boolean(reply?.hasTarget);
+  const secure = isSecureUrl(state.tab.url);
+  state.pageHasField = Boolean(reply?.hasTarget) && secure;
+  state.insecureField = Boolean(reply?.hasTarget) && !secure;
   state.hints = reply?.hints || [];
   state.typed = await typedUsername(state.tab.id).catch(() => '');
 }
@@ -212,8 +216,8 @@ async function fillOnPage(account, { auto = false } = {}) {
 
   // Filling by hand teaches auto-fill: the site, and the username used to sign in.
   const patch = reply?.filled ? manualPickPatch(account, state.host, state.typed) : null;
-  if (patch) await vault.updateAccount(account.id, patch);
-  return { filled: Boolean(reply?.filled), linked: Boolean(patch?.sites), learned: Boolean(patch?.usernames) };
+  const saved = patch ? await vault.updateAccount(account.id, patch).then(() => patch, () => null) : null;
+  return { filled: Boolean(reply?.filled), linked: Boolean(saved?.sites), learned: Boolean(saved?.usernames) };
 }
 
 // ---------- codes list ----------
@@ -322,9 +326,19 @@ function renderPage() {
   // No Fill buttons while codes are hidden.
   if (!codesAllowed() || !state.host || !state.accounts.length) return (box.hidden = true);
 
+  if (state.insecureField) {
+    const warn = document.createElement('p');
+    warn.className = 'page-head page-warn';
+    const words = document.createElement('span');
+    words.textContent = 'This page isn’t secure (http), so AuthPeek won’t fill a code here. Check that you’re on the real site.';
+    warn.append(icon('warn'), words);
+    box.append(warn);
+    return (box.hidden = false);
+  }
+
   const { linked, account: picked } = pickForPage();
   const suggested = linked.length ? [] : suggestedAccounts(state.accounts, state.host);
-  if (!state.pageHasField && !linked.length) return (box.hidden = true);
+  if (!state.pageHasField && (!linked.length || !isSecureUrl(state.tab?.url))) return (box.hidden = true);
 
   const head = document.createElement('p');
   head.className = 'page-head';
@@ -379,7 +393,7 @@ function renderPage() {
   if (!items.length) {
     const hint = document.createElement('p');
     hint.className = 'page-head';
-    hint.textContent = 'Choose Fill on an account below. It will be filled automatically here next time.';
+    hint.textContent = `Choose Fill on an account below. ${state.autoFill ? 'It will be filled automatically here next time.' : 'AuthPeek will offer it here next time.'}`;
     box.append(hint);
   }
   box.hidden = false;
@@ -652,6 +666,7 @@ async function showList() {
     if (!(await vault.isUnlocked())) return show('unlock');
     throw err;
   }
+  state.autoFill = (await vault.getSettings()).autoFill;
   await checkAccess(); // on every open, before any code is made
   if (lockedOut()) return;
   await refreshCodes();
@@ -734,7 +749,7 @@ function describeImport({ added, duplicates }, { skipped = 0, batch = null, acco
   const parts = [];
   if (added === 1 && accounts.length === 1) parts.push(`Added ${displayName(accounts[0])}.`);
   else if (added) parts.push(`Added ${added} accounts.`);
-  if (added === 1 && linkHost) parts.push(`It will auto-fill on ${siteForHost(linkHost)}.`);
+  if (added === 1 && linkHost) parts.push(`${state.autoFill ? 'It will auto-fill on' : 'Linked to'} ${siteForHost(linkHost)}.`);
   if (duplicates) parts.push(`${duplicates} ${duplicates === 1 ? 'was' : 'were'} already saved.`);
   if (skipped) parts.push(`${skipped} counter-based ${skipped === 1 ? 'account isn’t' : 'accounts aren’t'} supported and ${skipped === 1 ? 'was' : 'were'} skipped.`);
   return parts.join(' ');
@@ -900,7 +915,7 @@ function renderEditSites() {
     chip.append(site);
     const x = document.createElement('button');
     x.type = 'button';
-    x.setAttribute('aria-label', `Stop auto-fill on ${site}`);
+    x.setAttribute('aria-label', `Unlink ${site}`);
     x.textContent = '×';
     x.addEventListener('click', () => {
       a.sites = a.sites.filter((s) => s !== site);
@@ -913,7 +928,7 @@ function renderEditSites() {
   const linkBtn = $('#btn-link-site');
   const site = state.host && siteForHost(state.host);
   linkBtn.hidden = !site || a.sites.includes(site);
-  if (site) linkBtn.textContent = `Auto-fill on ${site}`;
+  if (site) linkBtn.textContent = `Link ${site}`;
 }
 
 function renderEditUsernames() {
@@ -960,7 +975,12 @@ async function saveEdit(e) {
   const label = $('#edit-label').value.trim();
   // Many links have no issuer, so either name will do; the list needs one of them.
   if (!issuer && !label) return setMsg($('#edit-msg'), 'Enter a service or an account name.', 'error');
-  await vault.updateAccount(a.id, { issuer, label, sites: a.sites, usernames: a.usernames, pinned: $('#edit-pinned').checked });
+  try {
+    await vault.updateAccount(a.id, { issuer, label, sites: a.sites, usernames: a.usernames, pinned: $('#edit-pinned').checked });
+  } catch (err) {
+    if (!(await vault.isUnlocked())) return show('unlock');
+    return setMsg($('#edit-msg'), err.message, 'error');
+  }
   await showList();
 }
 
@@ -971,7 +991,12 @@ async function deleteEditing() {
     del.textContent = 'Click again to delete';
     return;
   }
-  await vault.deleteAccount(state.editing.id);
+  try {
+    await vault.deleteAccount(state.editing.id);
+  } catch (err) {
+    if (!(await vault.isUnlocked())) return show('unlock');
+    return setMsg($('#edit-msg'), err.message, 'error');
+  }
   await showList();
   flashListMessage(`Deleted ${displayName(state.editing)}. If the site still has 2-step verification on, you’ll need another way to sign in.`);
 }
@@ -1083,7 +1108,7 @@ async function createShareLink(e) {
   const made = await gatedExport(async () => {
     const payload = await codesForWindow(account, correctedNow(), minutes);
     return { payload, url: shareUrl(await encodeShare(payload)) };
-  }, $('#share-create-msg'), { touch: false });
+  }, $('#share-create-msg'), { touch: false }).catch((err) => void setMsg($('#share-create-msg'), `Couldn’t make a link: ${err.message}.`, 'error'));
   if (!made || currentView() !== 'share' || state.sharing !== account) return;
   const { payload, url } = made;
   const end = payload.start + payload.codes.length * payload.period * 1000;
@@ -1331,7 +1356,7 @@ async function afterUnlock() {
   // Like the background's, it only happens with "Fill codes automatically" on.
   if (codesAllowed() && state.pageHasField && state.host && !state.recentFill && (await vault.getSettings()).autoFill) {
     const { account } = pickForPage();
-    if (account) {
+    if (account && linkedExactly(account, state.host)) {
       const { filled } = await fillOnPage(account, { auto: true });
       if (filled) setTimeout(() => window.close(), 350);
     }
@@ -1357,7 +1382,7 @@ async function onUnlock(e) {
   setMsg(msg, 'Unlocking…');
   try {
     await vault.unlock($('#unlock-pw').value);
-    if ($('#unlock-remember').checked) await vault.saveSettings({ lockMinutes: NEVER });
+    if ($('#unlock-remember').checked) await vault.saveSettings({ lockMinutes: NEVER }, $('#unlock-pw').value);
     await afterUnlock();
   } catch {
     setMsg(msg, 'Wrong password. Try again.', 'error');

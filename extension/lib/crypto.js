@@ -79,15 +79,19 @@ export async function unlockVaultMeta(password, meta) {
   throw new Error('Wrong password');
 }
 
-export async function encryptBackup(password, accounts, iterations = DEFAULT_ITERATIONS) {
+// entries: the vault's whitelist. It travels inside the encrypted part, so restoring a backup
+// can't be a way round it. Without one the backup stays in the form older versions can read.
+export async function encryptBackup(password, accounts, iterations = DEFAULT_ITERATIONS, entries = []) {
   const { meta, key } = await createVaultMeta(password, iterations);
-  const box = await encryptJson(key, accounts);
+  const listed = entries.length > 0;
+  const box = await encryptJson(key, listed ? { accounts, entries } : accounts);
   return JSON.stringify({
-    format: BACKUP_FORMATS[0], version: 1, createdAt: new Date().toISOString(),
+    format: BACKUP_FORMATS[0], version: listed ? 2 : 1, createdAt: new Date().toISOString(),
     salt: meta.salt, iterations, check: meta.check, ...box,
   }, null, 2);
 }
 
+// Returns { accounts, entries }; entries is empty for a backup made without a whitelist.
 export async function decryptBackup(password, text) {
   let parsed;
   try {
@@ -97,5 +101,8 @@ export async function decryptBackup(password, text) {
   }
   if (!BACKUP_FORMATS.includes(parsed?.format)) throw new Error('This file is not an AuthPeek backup');
   const key = await unlockVaultMeta(password, parsed);
-  return decryptJson(key, parsed);
+  const data = await decryptJson(key, parsed);
+  if (Array.isArray(data)) return { accounts: data, entries: [] };
+  if (!Array.isArray(data?.accounts) || !validPolicy(data)) throw new Error('This backup is damaged');
+  return { accounts: data.accounts, entries: data.entries };
 }

@@ -2,14 +2,14 @@
 // edits) and the popup's "already filled" line for auto-fill. Pure functions only (no chrome.*
 // and no network calls) so they run in Node tests. The gate's keying helpers (fillSite,
 // totpStep) live in attempts.js, not here.
-import { parseEntry, isAllowed } from './networks.js';
+import { parseEntry, isAllowed, parseIp } from './networks.js';
 import { MAX_ENTRIES, MAX_TEXT } from './crypto.js';
 import { WINDOW_MS, MAX_AUTO_PER_SITE } from './attempts.js';
 
 const WINDOW_TEXT = `${WINDOW_MS / 60_000} minutes`;
 
 export const OLD_VERSIONS_WARNING =
-  'Update AuthPeek on your other computers to 1.3 first. Once Whitelisted IPs has been used, older versions can\'t unlock.';
+  'Update AuthPeek on your other computers to 1.3.1 first. Once Whitelisted IPs has been used, versions before 1.3 can\'t unlock, and 1.3.0 lets anyone with the password change this list from any network.';
 export const OLD_VERSIONS_NOTE = 'Computers with AuthPeek older than 1.3 can\'t unlock this vault.';
 // Turning the list off doesn't make the vault readable by 1.1.x again (the check stays in the new form).
 export const OLD_VERSIONS_STILL = 'Computers with AuthPeek older than 1.3 still won\'t be able to unlock this vault.';
@@ -18,6 +18,18 @@ export const EXPORT_REFUSED = 'Not available: this network isn\'t in your whitel
 export const URL_ENTRY_WARNING =
   'Only add an address that does NOT open from outside your network (from home, or on mobile data). ' +
   'If it opens anywhere, codes will show anywhere.';
+// Changing the list is itself only possible on a whitelisted network (enforced in vault.js), so
+// a list that no longer matches any network can't be repaired. Shown before every addition.
+export const CHANGE_WARNING =
+  'Once saved, this list can only be changed from a network on it. If all of those addresses change, ' +
+  'nobody can open these codes or this list again, even with the password. Add a second network, ' +
+  'and keep each site\'s recovery codes.';
+export const LOCKS_OUT =
+  'This network isn\'t on that list, so saving it would lock you out. Keep this computer\'s current IP on the list.';
+export const CHANGE_REFUSED = 'The list can only be changed from a whitelisted network.';
+export const EDIT_REFUSED = 'Not available: accounts and the password can only be changed from a whitelisted network.';
+export const RESTORE_REFUSED =
+  'This backup has a Whitelisted IPs list, so it can only be restored on one of those networks.';
 export const LIST_LIMIT_TEXT =
   `The list couldn't be saved. It holds up to ${MAX_ENTRIES} entries of up to ${MAX_TEXT} characters.`;
 export const ALREADY_FILLED =
@@ -97,6 +109,17 @@ export function addEntry(entries, { value, note = '' }) {
 
 export const removeEntry = (entries, value) => entries.filter((e) => e.value !== value);
 
+// What "Add my current IP" fills in. IPv4 first: an IPv6 address of one computer changes about
+// daily, and a list holding only that would lock everyone out. With IPv6 alone, its /64 network.
+export function suggestEntry(ips) {
+  const known = ipList(ips).map((text) => ({ text, ip: parseIp(text) })).filter((e) => e.ip);
+  const v4 = known.find((e) => e.ip.family === 4);
+  if (v4) return v4.text;
+  if (!known.length) return '';
+  const { bytes } = known[0].ip;
+  return `${[0, 2, 4, 6].map((i) => ((bytes[i] << 8) | bytes[i + 1]).toString(16)).join(':')}::/64`;
+}
+
 // True for a valid https:// entry (it needs URL_ENTRY_WARNING before it is saved).
 export function isUrlEntry(value) {
   try {
@@ -107,7 +130,7 @@ export function isUrlEntry(value) {
 }
 
 // True when we know this computer's IP and the new list would not include it, so codes
-// would be hidden here right after saving. Unknown (an https:// entry, or no IP) is false.
+// would be hidden here right after saving (the vault refuses such a list). Unknown (an https:// entry, or no IP) is false.
 export function locksOutHere(entries, ips) {
   const known = ipList(ips);
   if (!entries.length || !known.length) return false;

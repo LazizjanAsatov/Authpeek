@@ -720,6 +720,20 @@ try {
     await vault.updateAccount(gh.id, { label: l });
   }, label);
   await setGithubLabel('alexandra.northwind-operations@example.com');
+  // Automatic filling is off on a new install: a linked site's code page gets nothing, not even
+  // a suggestion. Then it is turned on with the switch in settings, for the rest of this run.
+  const defaultTab = await browser.newPage();
+  await defaultTab.goto(`http://localhost:${port}/single`);
+  await sleep(2000);
+  const byDefault = { value: await defaultTab.$eval('#c', (e) => e.value), card: Boolean(await defaultTab.$('authpeek-card')) };
+  await defaultTab.goto(`chrome-extension://${extId}/options.html`);
+  await sleep(500);
+  const switchedOn = await defaultTab.$eval('#set-autofill', (e) => e.checked);
+  check(byDefault.value === '' && !byDefault.card && !switchedOn,
+    `by default nothing is filled on a linked site and the switch is off (value "${byDefault.value}", card ${byDefault.card}, switch ${switchedOn})`);
+  await defaultTab.click('#set-autofill');
+  await sleep(300);
+  await defaultTab.close();
   const signTab = await browser.newPage();
   await signTab.goto(`http://localhost:${port}/single`);
   await sleep(500);
@@ -825,6 +839,36 @@ try {
   await sleep(2000);
   check((await login.$eval('#c', (e) => e.value)) === '', 'never fills on a site that is not linked');
 
+  // Plain http and subdomains. The pages are answered here, so no such host has to exist.
+  await clearFillLog();
+  const linkGithub = (sites) => popup.evaluate(async (list) => {
+    const { openVault } = await import('./lib/codes.js');
+    const vault = openVault();
+    const gh = (await vault.listAccounts()).find((a) => a.issuer === 'GitHub');
+    await vault.updateAccount(gh.id, { sites: list });
+  }, sites);
+  await linkGithub(['localhost', 'bank.example']);
+  const bank = await browser.newPage();
+  await bank.setRequestInterception(true);
+  bank.on('request', (req) => (/^https?:\/\/([a-z]+\.)?bank\.example\//.test(req.url())
+    ? req.respond({ status: 200, contentType: 'text/html', body: '<label>Verification code <input id="c" name="otp" autocomplete="one-time-code"></label>' })
+    : req.continue()));
+  const bankValue = async (url) => {
+    await bank.goto(url);
+    await sleep(2000);
+    return { value: await bank.$eval('#c', (e) => e.value), toast: Boolean(await bank.$('authpeek-toast')) };
+  };
+  const onHttp = await bankValue('http://bank.example/login');
+  check(onHttp.value === '' && onHttp.toast, `nothing is filled on a plain http page, and a notice says so (value "${onHttp.value}")`);
+  const onSub = await bankValue('https://pages.bank.example/login');
+  check(onSub.value === '', `a subdomain of a linked site gets no automatic fill (value "${onSub.value}")`);
+  const onHttps = await bankValue('https://bank.example/login');
+  check((await codesAround(ghSecret)).includes(onHttps.value), `the same site over https is filled (${onHttps.value || 'empty'})`);
+  await bank.close();
+  await linkGithub(['localhost']);
+  await clearFillLog();
+  await popup.bringToFront();
+
   // Two accounts on the same site: the username decides
   const opsSecret = 'JBSWY3DPEHPK3PXQ';
   await popup.evaluate(async () => {
@@ -896,7 +940,55 @@ try {
     await netCheck.forget();
   }, entries);
   await popup.bringToFront();
+  // Setting a list takes being on it, so the popup is "at the office" while it is saved.
+  let traceIp = '203.0.113.7';
+  const answerTrace = (req) =>
+    TRACE_URLS.includes(req.url())
+      ? req.respond({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' },
+          body: `ts=${(Date.now() / 1000).toFixed(3)}\nip=${traceIp}\n` })
+      : req.continue();
+  await popup.setRequestInterception(true);
+  popup.on('request', answerTrace);
   await setWhitelist([{ value: '203.0.113.0/24', note: 'Office' }]);
+  // From here on the computer is somewhere else. The password doesn't change the list there.
+  traceIp = '198.51.100.7';
+  const tryOff = (entries) => setWhitelist(entries).then(() => 'saved', (err) => err.message);
+  const addMine = await tryOff([{ value: '203.0.113.0/24', note: 'Office' }, { value: traceIp, note: '' }]);
+  const turnOff = await tryOff([]);
+  check([addMine, turnOff].every((m) => /only be changed from a whitelisted network/.test(m)),
+    `off the whitelisted networks the password can't add an IP or turn the list off (${addMine.split('\n')[0]})`);
+  const offSettings = await browser.newPage();
+  await offSettings.setRequestInterception(true);
+  offSettings.on('request', answerTrace);
+  await offSettings.goto(`chrome-extension://${extId}/options.html`);
+  await offSettings.waitForFunction(() => /^Not on a whitelisted/.test(document.querySelector('#wl-status').textContent), { timeout: 10000 }).catch(() => {});
+  const wlOff = await offSettings.evaluate(() => ({
+    status: document.querySelector('#wl-status').textContent,
+    entries: document.querySelectorAll('#wl-list li').length,
+    controls: ['#form-wl', '#btn-wl-clear', '.wl-remove'].filter((s) => document.querySelector(s)?.checkVisibility()),
+  }));
+  await offSettings.$eval('#whitelist', (e) => e.scrollIntoView());
+  await offSettings.screenshot({ path: join(shots, '7d-whitelist-settings-off.png') });
+  check(wlOff.entries === 1 && wlOff.controls.length === 0, `settings offers no way to change the list there (${wlOff.status})`);
+  // A backup made on the whitelisted network doesn't restore there either.
+  const listedBackup = await offSettings.evaluate(async () => {
+    const { encryptBackup } = await import('./lib/crypto.js');
+    return encryptBackup('backup pw 1', [{ issuer: 'Smuggled', label: 'x', secret: 'JBSWY3DPEHPK3PXP' }], 600000, [{ value: '203.0.113.0/24', note: '' }]);
+  });
+  await offSettings.click('#btn-restore');
+  await offSettings.waitForSelector('#modal[open] .m-switch');
+  await offSettings.click('#modal .m-switch');
+  await offSettings.$eval('#modal .m-text', (e, v) => (e.value = v), listedBackup);
+  await offSettings.type('#modal .m-pw', 'backup pw 1');
+  await offSettings.keyboard.press('Enter');
+  await offSettings.waitForFunction(() => document.querySelector('#modal .m-error')?.textContent, { timeout: 15000 }).catch(() => {});
+  const restoreOff = await offSettings.$eval('#modal .m-error', (e) => e.textContent);
+  check(/only be restored on one of those networks/.test(restoreOff), `a backup with a list doesn't restore off its networks (${restoreOff})`);
+  await offSettings.close();
+  await popup.bringToFront(); // a background tab pauses the waits below
+  popup.off('request', answerTrace);
+  await popup.setRequestInterception(false);
+  await popup.evaluate(async () => (await import('./lib/netcheck.js')).netCheck.forget());
   await popup.reload();
   await popup.waitForSelector('[data-view="list"]:not([hidden])', { timeout: 10000 });
   await popup.waitForSelector('#access:not([hidden])', { timeout: 10000 }).catch(() => {});
@@ -923,18 +1015,22 @@ try {
   await popup.click(`${ghRow} .row-actions .icon-btn`);
   await popup.waitForSelector('[data-view="edit"]:not([hidden])');
   check(await popup.$eval('#btn-share-edit', (e) => e.hidden), 'off the whitelisted networks the edit view has no Share button');
+  // ...and Delete, clicked twice, deletes nothing.
+  await popup.click('#btn-delete');
+  await popup.click('#btn-delete');
+  await popup.waitForFunction(() => document.querySelector('#edit-msg').textContent, { timeout: 10000 }).catch(() => {});
+  const deleteOff = await popup.evaluate(async () => {
+    const { openVault } = await import('./lib/codes.js');
+    return { msg: document.querySelector('#edit-msg').textContent, kept: (await openVault().listAccounts()).some((a) => a.issuer === 'GitHub') };
+  });
+  check(deleteOff.kept && Boolean(deleteOff.msg), `off the whitelisted networks an account can't be deleted (${deleteOff.msg})`);
   await popup.click('[data-view="edit"] .back');
   await popup.waitForSelector('[data-view="list"]:not([hidden])');
 
   // A share link made on a whitelisted network goes as soon as the network check says no, and
   // its buttons refuse. Cloudflare's trace is answered here for the popup: first from an address
   // on the list, then from one that isn't. The popup's 30-second re-check notices by itself.
-  let traceIp = '203.0.113.7';
-  const answerTrace = (req) =>
-    TRACE_URLS.includes(req.url())
-      ? req.respond({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' },
-          body: `ts=${(Date.now() / 1000).toFixed(3)}\nip=${traceIp}\n` })
-      : req.continue();
+  traceIp = '203.0.113.7';
   await popup.setRequestInterception(true);
   popup.on('request', answerTrace);
   await popup.evaluate(async () => (await import('./lib/netcheck.js')).netCheck.forget());
@@ -995,10 +1091,11 @@ try {
   await popup.screenshot({ path: join(shots, '7b-whitelist-share-refused.png') });
   check(/^Not available: /.test(setupOff.msg) && setupOff.hidden && setupOff.width === 0, `off the whitelisted networks the setup QR code stays hidden (${setupOff.msg})`);
   await popup.$eval('#setup-qr-pw', (e) => (e.value = ''));
+  // Turning the list off (with the password, on a whitelisted network) brings everything back.
+  traceIp = '203.0.113.7';
+  await setWhitelist([]);
   popup.off('request', answerTrace);
   await popup.setRequestInterception(false);
-  // Turning the list off (with the password) brings everything back.
-  await setWhitelist([]);
   await popup.reload();
   await popup.waitForSelector('[data-view="list"]:not([hidden])', { timeout: 10000 });
   await popup.waitForSelector(`${ghRow} .copy`, { timeout: 10000 }).catch(() => {});
@@ -1266,15 +1363,35 @@ try {
   // Custom lock time
   await options.bringToFront();
   await options.select('#set-lock', 'custom');
-  await options.$eval('#set-lock-custom', (e) => (e.value = ''));
+  await options.waitForFunction(() => document.activeElement?.id === 'set-lock-custom'); // its number is selected
   await options.type('#set-lock-custom', '45');
   await options.$eval('#set-lock-custom', (e) => e.dispatchEvent(new Event('change')));
+  await options.waitForSelector('#modal[open] .m-pw'); // longer than before, so it takes the password
+  await options.type('#modal .m-pw', PW);
+  await options.keyboard.press('Enter');
+  await modalClosed();
   await sleep(300);
   const custom = await options.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.lockMinutes);
   check(custom === 45, `a custom lock time is saved (${custom} minutes)`);
 
   // "Never": no password, even after Chrome restarts
+  await lockNow();
   await options.select('#set-lock', '-1');
+  await options.waitForSelector('#modal[open] .m-pw');
+  await options.keyboard.press('Escape');
+  await modalClosed();
+  await sleep(300);
+  const cancelled = await options.evaluate(async () => ({
+    saved: (await chrome.storage.sync.get('settings')).settings.lockMinutes,
+    key: Boolean((await chrome.storage.local.get('vaultKey')).vaultKey),
+    shown: document.querySelector('#set-lock').value,
+  }));
+  check(cancelled.saved === 45 && !cancelled.key && cancelled.shown === 'custom', `"Never" isn't saved without the password (${cancelled.saved} minutes, shown ${cancelled.shown})`);
+  await options.select('#set-lock', '-1');
+  await options.waitForSelector('#modal[open] .m-pw');
+  await options.type('#modal .m-pw', PW);
+  await options.keyboard.press('Enter');
+  await modalClosed();
   await options.waitForFunction(() => document.querySelector('#lock-hint').classList.contains('warn'));
   await sleep(300);
   await (await options.$('#security')).screenshot({ path: join(shots, '9-options-never.png') });
