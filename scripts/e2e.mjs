@@ -839,6 +839,36 @@ try {
   await sleep(2000);
   check((await login.$eval('#c', (e) => e.value)) === '', 'never fills on a site that is not linked');
 
+  // Plain http and subdomains. The pages are answered here, so no such host has to exist.
+  await clearFillLog();
+  const linkGithub = (sites) => popup.evaluate(async (list) => {
+    const { openVault } = await import('./lib/codes.js');
+    const vault = openVault();
+    const gh = (await vault.listAccounts()).find((a) => a.issuer === 'GitHub');
+    await vault.updateAccount(gh.id, { sites: list });
+  }, sites);
+  await linkGithub(['localhost', 'bank.example']);
+  const bank = await browser.newPage();
+  await bank.setRequestInterception(true);
+  bank.on('request', (req) => (/^https?:\/\/([a-z]+\.)?bank\.example\//.test(req.url())
+    ? req.respond({ status: 200, contentType: 'text/html', body: '<label>Verification code <input id="c" name="otp" autocomplete="one-time-code"></label>' })
+    : req.continue()));
+  const bankValue = async (url) => {
+    await bank.goto(url);
+    await sleep(2000);
+    return { value: await bank.$eval('#c', (e) => e.value), toast: Boolean(await bank.$('authpeek-toast')) };
+  };
+  const onHttp = await bankValue('http://bank.example/login');
+  check(onHttp.value === '' && onHttp.toast, `nothing is filled on a plain http page, and a notice says so (value "${onHttp.value}")`);
+  const onSub = await bankValue('https://pages.bank.example/login');
+  check(onSub.value === '', `a subdomain of a linked site gets no automatic fill (value "${onSub.value}")`);
+  const onHttps = await bankValue('https://bank.example/login');
+  check((await codesAround(ghSecret)).includes(onHttps.value), `the same site over https is filled (${onHttps.value || 'empty'})`);
+  await bank.close();
+  await linkGithub(['localhost']);
+  await clearFillLog();
+  await popup.bringToFront();
+
   // Two accounts on the same site: the username decides
   const opsSecret = 'JBSWY3DPEHPK3PXQ';
   await popup.evaluate(async () => {
@@ -985,6 +1015,15 @@ try {
   await popup.click(`${ghRow} .row-actions .icon-btn`);
   await popup.waitForSelector('[data-view="edit"]:not([hidden])');
   check(await popup.$eval('#btn-share-edit', (e) => e.hidden), 'off the whitelisted networks the edit view has no Share button');
+  // ...and Delete, clicked twice, deletes nothing.
+  await popup.click('#btn-delete');
+  await popup.click('#btn-delete');
+  await popup.waitForFunction(() => document.querySelector('#edit-msg').textContent, { timeout: 10000 }).catch(() => {});
+  const deleteOff = await popup.evaluate(async () => {
+    const { openVault } = await import('./lib/codes.js');
+    return { msg: document.querySelector('#edit-msg').textContent, kept: (await openVault().listAccounts()).some((a) => a.issuer === 'GitHub') };
+  });
+  check(deleteOff.kept && Boolean(deleteOff.msg), `off the whitelisted networks an account can't be deleted (${deleteOff.msg})`);
   await popup.click('[data-view="edit"] .back');
   await popup.waitForSelector('[data-view="list"]:not([hidden])');
 
@@ -1324,15 +1363,35 @@ try {
   // Custom lock time
   await options.bringToFront();
   await options.select('#set-lock', 'custom');
-  await options.$eval('#set-lock-custom', (e) => (e.value = ''));
+  await options.waitForFunction(() => document.activeElement?.id === 'set-lock-custom'); // its number is selected
   await options.type('#set-lock-custom', '45');
   await options.$eval('#set-lock-custom', (e) => e.dispatchEvent(new Event('change')));
+  await options.waitForSelector('#modal[open] .m-pw'); // longer than before, so it takes the password
+  await options.type('#modal .m-pw', PW);
+  await options.keyboard.press('Enter');
+  await modalClosed();
   await sleep(300);
   const custom = await options.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.lockMinutes);
   check(custom === 45, `a custom lock time is saved (${custom} minutes)`);
 
   // "Never": no password, even after Chrome restarts
+  await lockNow();
   await options.select('#set-lock', '-1');
+  await options.waitForSelector('#modal[open] .m-pw');
+  await options.keyboard.press('Escape');
+  await modalClosed();
+  await sleep(300);
+  const cancelled = await options.evaluate(async () => ({
+    saved: (await chrome.storage.sync.get('settings')).settings.lockMinutes,
+    key: Boolean((await chrome.storage.local.get('vaultKey')).vaultKey),
+    shown: document.querySelector('#set-lock').value,
+  }));
+  check(cancelled.saved === 45 && !cancelled.key && cancelled.shown === 'custom', `"Never" isn't saved without the password (${cancelled.saved} minutes, shown ${cancelled.shown})`);
+  await options.select('#set-lock', '-1');
+  await options.waitForSelector('#modal[open] .m-pw');
+  await options.type('#modal .m-pw', PW);
+  await options.keyboard.press('Enter');
+  await modalClosed();
   await options.waitForFunction(() => document.querySelector('#lock-hint').classList.contains('warn'));
   await sleep(300);
   await (await options.$('#security')).screenshot({ path: join(shots, '9-options-never.png') });

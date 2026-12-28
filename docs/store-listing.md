@@ -63,6 +63,7 @@ What's new in 1.3
 • Automatic filling is now off until you turn it on in Settings. If you already changed any setting, yours stay as they are.
 • No more lockout loops: if a site rejects a code and reloads, AuthPeek no longer fills it again and again. With automatic filling on, it fills once per account and site in 10 minutes, then shows a small card that offers the code, filled with one click.
 • Whitelisted IPs: show, fill, share and export codes only on the networks you list (office, VPN, or an internal https:// address). The list can only be changed from a network on it, with your password; if the network can't be checked, codes stay hidden. Backups carry the list and only restore on one of its networks.
+• Nothing is filled on unencrypted http:// pages, and asking for your password less often now takes your password.
 • Fills go only to the site they were picked for, never to an embedded frame from another site.
 • Rewritten privacy policy and new terms of use.
 

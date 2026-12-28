@@ -3,14 +3,15 @@
 // (test/gate.test.js). Order, for every path:
 //   set up? → (automatic and "Fill codes automatically" off → off) → unlocked?
 //   → linked account for this host? (none: automatic → 'none', manual → 'choose')
-//   → Whitelisted IPs (fails closed) → account pick → automatic: one fill per account+site
+//   → https (or this computer) → Whitelisted IPs (fails closed) → account pick → automatic: only
+//   on the exact linked site, not its subdomains (they take a click), and one fill per account+site
 //   per 10 minutes (lib/attempts.js), else a suggestion.
 // Content scripts can never choose the manual rules: only `otp:fill-suggested` (the card's
 // trusted click) is manual, and it never asks for Verify to be pressed.
 // Idle timer: looking (the account list, the whitelist) never counts as use, so a page with a
 // code field can't keep the vault unlocked. Only a code that is about to go into a page
 // restarts the timer (vault.touch()); a suggestion doesn't, until the user takes it.
-import { hostOf, accountsForHost } from './sites.js';
+import { hostOf, accountsForHost, isSecureUrl, linkedExactly } from './sites.js';
 import { pickAccount } from './identity.js';
 import { displayName } from './codes.js';
 import { decideAutoFill as realDecide, fillSite, totpStep } from './attempts.js';
@@ -93,13 +94,14 @@ export function createGate({
     const linked = accountsForHost(accounts, host);
     // Unlinked sites learn nothing (no network lookup, no badge, no toast).
     if (!linked.length) return auto === true ? { status: 'none' } : { status: 'choose', count: 0 };
+    if (!isSecureUrl(url)) return { status: 'insecure' };
 
     const net = await networkCheck();
     if (!net.ok) return networkRefusal(net);
 
     const others = accounts.filter((a) => !linked.includes(a));
     const { account } = pickAccount({ linked, others, hints, typed: await typedUsername(tabId) });
-    if (!account) return { status: 'choose', count: linked.length };
+    if (!account || (auto === true && !linkedExactly(account, host))) return { status: 'choose', count: linked.length };
 
     const { code, step, secondsLeft } = await codeNow(account, settings);
     const name = displayName(account);
@@ -141,6 +143,7 @@ export function createGate({
   async function resolveAccount(account, url) {
     const host = hostOf(url);
     if (!host || !account) return { status: 'none' };
+    if (!isSecureUrl(url)) return { status: 'insecure' };
     if (!(await vault.isUnlocked())) return { status: 'locked' };
     const net = await networkCheck();
     if (!net.ok) return networkRefusal(net);

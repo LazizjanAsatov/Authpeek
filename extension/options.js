@@ -202,12 +202,33 @@ async function onLockChange() {
   $('#lock-custom').hidden = choice !== 'custom';
   if (choice === 'custom') {
     const input = $('#set-lock-custom');
-    if (!input.value) input.value = 10;
+    // Choosing Custom alone never makes the time longer, so it doesn't ask for the password.
+    const { lockMinutes } = await vault.getSettings();
+    const short = lockMinutes > 0 && lockMinutes <= 10;
+    input.value = short ? lockMinutes : 10;
     input.focus();
+    input.select(); // typing replaces the number
+    if (short) return; // saved once another number is typed
     return onCustomLock();
   }
-  showLockHint(Number(choice));
-  await vault.saveSettings({ lockMinutes: Number(choice) });
+  await saveLock(Number(choice));
+}
+
+// A shorter time is saved right away; a longer one (or Never) takes the password (the vault
+// insists on it). Cancelled, the control goes back to what is saved.
+async function saveLock(lockMinutes) {
+  if (!(await vault.isSetUp())) {
+    toast('Set up AuthPeek in its popup first.');
+    return loadSettings();
+  }
+  try {
+    await vault.saveSettings({ lockMinutes });
+  } catch {
+    await askPassword('Ask for my password less often', 'This keeps AuthPeek open longer on this computer, and on your other computers once they sync.', 'Save', {
+      verify: (pw) => vault.saveSettings({ lockMinutes }, pw),
+    });
+  }
+  await loadSettings();
 }
 
 async function onCustomLock() {
@@ -215,8 +236,7 @@ async function onCustomLock() {
   if ($('#set-lock').value !== 'custom') return;
   const minutes = Math.round(Number($('#set-lock-custom').value));
   if (!(minutes >= 1 && minutes <= 10080)) return toast('Enter between 1 and 10080 minutes (7 days).');
-  showLockHint(minutes);
-  await vault.saveSettings({ lockMinutes: minutes });
+  await saveLock(minutes);
 }
 
 async function refreshLockState() {

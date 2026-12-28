@@ -12,6 +12,15 @@ export function hostOf(url) {
   }
 }
 
+// May a code go to this page? Over plain http anyone on the network can pose as the site and
+// read what is typed, so only https, or a page on this computer itself (local development).
+export function isSecureUrl(url) {
+  const host = hostOf(url);
+  if (!host) return false;
+  return /^https:/i.test(String(url).trim()) || host === 'localhost' || host.endsWith('.localhost') ||
+    host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host);
+}
+
 export const siteForHost = (host) => host.replace(/^www\./, '');
 
 export function siteMatches(site, host) {
@@ -21,6 +30,10 @@ export function siteMatches(site, host) {
 export function accountsForHost(accounts, host) {
   return accounts.filter((a) => (a.sites || []).some((s) => siteMatches(s, host)));
 }
+
+// Linked to this very site (www aside), not just to a parent domain. Automatic filling needs
+// this: on some domains (sites.google.com) anyone can publish a page under a linked parent.
+export const linkedExactly = (account, host) => (account.sites || []).includes(siteForHost(host));
 
 function issuerTokens(issuer) {
   const words = String(issuer || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);

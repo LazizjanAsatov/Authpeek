@@ -27,6 +27,7 @@ export const CHANGE_WARNING =
 export const LOCKS_OUT =
   'This network isn\'t on that list, so saving it would lock you out. Keep this computer\'s current IP on the list.';
 export const CHANGE_REFUSED = 'The list can only be changed from a whitelisted network.';
+export const EDIT_REFUSED = 'Not available: accounts and the password can only be changed from a whitelisted network.';
 export const RESTORE_REFUSED =
   'This backup has a Whitelisted IPs list, so it can only be restored on one of those networks.';
 export const LIST_LIMIT_TEXT =

@@ -151,7 +151,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   await gate.recordManual(result);
   // A hand pick teaches auto-fill, same as choosing in the popup.
   const patch = manualPickPatch(account, result.host, await typedUsername(tab.id));
-  if (patch) await vault.updateAccount(account.id, patch);
+  if (patch) await vault.updateAccount(account.id, patch).catch(() => {}); // the fill itself worked
 });
 
 // Alt+Shift+O: fill the right account's code in the top frame, or open the popup.

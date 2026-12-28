@@ -25,6 +25,8 @@ function clipName(name) {
   return `${out}…`;
 }
 
+const MAX_CODES = 1200;
+
 // Every code the account shows from the step `startMs` falls in until `minutes` later. The
 // first step may be nearly over, so there can be one code more than minutes*60/period.
 export async function codesForWindow(account, startMs, minutes) {
@@ -34,6 +36,8 @@ export async function codesForWindow(account, startMs, minutes) {
   const stepMs = period * 1000;
   const start = Math.floor(startMs / stepMs) * stepMs;
   const end = startMs + minutes * 60_000;
+  // What the viewers accept. A stored account with a tiny period must not freeze AuthPeek.
+  if (!((end - start) / stepMs <= MAX_CODES)) throw new Error(`Unsupported period ${period}`);
   const codes = [];
   for (let t = start; t < end; t += stepMs) {
     codes.push(await generateTotp({
@@ -67,7 +71,7 @@ export async function encodeShare(payload) {
 // what AuthPeek itself writes: short codes of digits and Steam letters, a plain name, sane numbers.
 const CODE = /^[0-9A-Z]{5,10}$/;
 const isValidPayload = (p) =>
-  p?.v === 1 && Array.isArray(p.codes) && p.codes.length > 0 && p.codes.length <= 1200 &&
+  p?.v === 1 && Array.isArray(p.codes) && p.codes.length > 0 && p.codes.length <= MAX_CODES &&
   p.codes.every((c) => typeof c === 'string' && CODE.test(c)) &&
   typeof p.name === 'string' && p.name.length <= 200 &&
   Number.isInteger(p.period) && p.period > 0 && p.period <= 3600 && Number.isFinite(p.start);

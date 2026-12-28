@@ -17,11 +17,17 @@
   let lockedNoticeShown = false;
   let chooseNoticeShown = false;
   let networkNoticeShown = false;
+  let insecureNoticeShown = false;
+  const INSECURE_TEXT = 'This page isn’t secure (http), so AuthPeek won’t fill a code here.';
   let card = null; // the suggestion card (see below)
   let cardBusy = false;
   let cardDismissed = false;
   // This frame's host, as the background names it in otp:status, otp:fill and otp:card-filled.
   const ownHost = () => location.hostname.toLowerCase();
+  // The background decides this too (isSecureUrl in lib/sites.js); this is the last check before
+  // a code goes in, in case the frame went from https to http meanwhile.
+  const secureHere = () =>
+    location.protocol === 'https:' || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(ownHost());
 
   const anchorOf = (t) => (t.kind === 'single' ? t.input : t.inputs[0]);
   // The form a Verify press would submit (the last box, for split fields).
@@ -100,7 +106,7 @@
 
   // Returns true when the code was put in.
   function fill(target, { code, name, autoSubmit }) {
-    if (typeof code !== 'string' || !code) return false;
+    if (typeof code !== 'string' || !code || !secureHere()) return false;
     // Started before the first digit goes in: many sites submit on the last digit.
     const watch = autoSubmit ? watchSubmit(formOf(target)) : null;
     fillTarget(target, code);
@@ -140,6 +146,9 @@
     else if (reply?.status === 'network' && !networkNoticeShown) {
       networkNoticeShown = true;
       toast(networkText(reply.reason));
+    } else if (reply?.status === 'insecure' && !insecureNoticeShown) {
+      insecureNoticeShown = true;
+      toast(INSECURE_TEXT);
     } else if (reply?.status === 'locked' && !lockedNoticeShown) {
       lockedNoticeShown = true;
       toast('AuthPeek is locked. Click the extension icon to fill this code.');

@@ -71,6 +71,9 @@ light and dark themes, and export to standard `otpauth://` links whenever you wa
   add their own IP from outside. It syncs encrypted with your accounts, goes along in backups, and if
   the network can't be checked, codes stay hidden. If every listed address changes, the codes can't be
   opened again: list a second network and keep each site's recovery codes.
+- **Safer by default** (1.3.1). Codes are never filled on plain http:// pages (except on this computer
+  itself). Automatic filling works on the exact site you linked; its subdomains take one click first.
+  Asking for your password less often takes your password.
 - **Codes only go to the site they're for.** Auto-fill, the popup, the right-click menu and
   Alt+Shift+O name the site with every code, and a page on any other site, such as an embedded frame,
   refuses it.

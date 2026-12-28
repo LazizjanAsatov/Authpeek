@@ -3,7 +3,6 @@
 // framing the captures.
 //   node scripts/store-assets.mjs   → docs/store/*.png, docs/screenshots/*.png
 import puppeteer from 'puppeteer-core';
-import http from 'node:http';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +16,7 @@ mkdirSync(docShots, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Throwaway password for the demo vault used only while taking screenshots. Not a secret.
 const PASSWORD = 'store demo password';
-// The sample site gets a real-looking name: Chrome resolves it to the local server below.
+// The sample site gets a real-looking name: the pages below are served for it in place of the network.
 const SITE = 'northwind.example';
 
 // ---------- sample sign-in pages ----------
@@ -53,13 +52,6 @@ const pages = {
     <div class="boxes">${[1, 2, 3, 4, 5, 6].map(() => '<input maxlength="1" inputmode="numeric">').join('')}</div>
     <button>Verify</button>`),
 };
-const server = http.createServer((req, res) => {
-  const body = pages[new URL(req.url, 'http://x').pathname];
-  res.writeHead(body ? 200 : 404, { 'content-type': 'text/html' });
-  res.end(body || '');
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const port = server.address().port;
 
 // ---------- demo accounts ----------
 // Northwind has no bundled logo, so it shows the monogram; the rest show their real logos.
@@ -93,7 +85,6 @@ const browser = await puppeteer.launch({
   enableExtensions: [resolve('extension')], userDataDir: join(tmp, 'profile'),
   args: [
     '--no-first-run', '--no-default-browser-check',
-    `--host-resolver-rules=MAP ${SITE} 127.0.0.1:${port}`,
     '--disable-features=HttpsUpgrades',
   ],
 });
@@ -149,7 +140,15 @@ try {
   // Auto-fill: both Northwind accounts are linked, and the page says who is signing in
   const site = await browser.newPage();
   await site.setViewport({ width: 900, height: 640, deviceScaleFactor: 2 });
-  await site.goto(`http://${SITE}/signin/verify`);
+  // AuthPeek fills nothing on plain http, so the sample site is answered here as https.
+  await site.setRequestInterception(true);
+  site.on('request', (req) => {
+    const url = new URL(req.url());
+    if (url.host !== SITE) return req.continue();
+    const body = pages[url.pathname];
+    return req.respond({ status: body ? 200 : 404, contentType: 'text/html; charset=utf-8', body: body || '' });
+  });
+  await site.goto(`https://${SITE}/signin/verify`);
   await site.waitForFunction(() => [...document.querySelectorAll('input')].every((i) => i.value), { timeout: 8000 });
   await sleep(350);
   captures.autofill = await site.screenshot({ encoding: 'base64' });
@@ -160,7 +159,7 @@ try {
   // Several accounts and no username: AuthPeek asks. The popup is opened as a tab here, so it
   // is pointed at the sign-in tab, as if the toolbar icon had been clicked there.
   await site.setViewport({ width: 900, height: 640, deviceScaleFactor: 2 });
-  await site.goto(`http://${SITE}/verify`);
+  await site.goto(`https://${SITE}/verify`);
   await sleep(4200); // the in-page notice has faded: the popup is what this shot is about
   captures.choose = await site.screenshot({ encoding: 'base64' });
 
@@ -170,7 +169,7 @@ try {
   await picker.evaluateOnNewDocument((site) => {
     const query = chrome.tabs.query.bind(chrome.tabs);
     chrome.tabs.query = async (q) => (q?.active
-      ? (await query({})).filter((t) => t.url?.startsWith(`http://${site}/`))
+      ? (await query({})).filter((t) => t.url?.startsWith(`https://${site}/`))
       : query(q));
   }, SITE);
   await picker.goto(`chrome-extension://${extId}/popup.html`);
@@ -209,7 +208,6 @@ try {
   writeOpaque(join(docShots, 'settings.png'), await options.screenshot({ fullPage: true }));
 } finally {
   await browser.close();
-  server.close();
   rmSync(tmp, { recursive: true, force: true });
 }
 

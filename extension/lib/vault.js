@@ -14,13 +14,16 @@
 //                   means an old meta was put back (rolled back). Cleared when a new vault is set up.
 // (Other modules keep their own session keys: the network check cache, fill records, typed usernames.)
 import { createVaultMeta, unlockVaultMeta, readCheck, sealCheck, validPolicy, encryptJson, decryptJson, DEFAULT_ITERATIONS } from './crypto.js';
-import { CHANGE_REFUSED, LOCKS_OUT, RESTORE_REFUSED } from './whitelist-ui.js';
+import { CHANGE_REFUSED, EDIT_REFUSED, LOCKS_OUT, RESTORE_REFUSED } from './whitelist-ui.js';
 
 // autoFill is off until the user turns it on: no code goes into a page unasked.
 const DEFAULT_SETTINGS = { autoFill: false, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' };
 const PREFIX = 'acct:';
 // lockMinutes: > 0 lock after that many idle minutes, 0 when Chrome closes, NEVER keep unlocked.
 export const NEVER = -1;
+
+// How long a lock time leaves the vault open, for comparing: minutes, until Chrome closes, always.
+const openness = (minutes) => (minutes === NEVER ? Infinity : minutes === 0 ? Number.MAX_SAFE_INTEGER : minutes);
 
 const newId = () => crypto.randomUUID();
 const byName = (a, b) =>
@@ -37,7 +40,17 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     return { ...DEFAULT_SETTINGS, ...(await sync.get('settings')).settings };
   }
 
-  async function saveSettings(patch) {
+  // Asking for the password less often takes the password: otherwise anyone at this computer
+  // could choose "Never", even while locked, and the next unlock would leave AuthPeek open.
+  async function saveSettings(patch, password) {
+    if ('lockMinutes' in patch) {
+      const minutes = patch.lockMinutes;
+      if (!Number.isInteger(minutes) || minutes < NEVER) throw new Error('Invalid lock time');
+      if (openness(minutes) > openness((await getSettings()).lockMinutes)) {
+        if (typeof password !== 'string') throw new Error('Enter your AuthPeek password to change this.');
+        await unlock(password);
+      }
+    }
     await sync.set({ settings: { ...(await getSettings()), ...patch } });
     if ('lockMinutes' in patch) {
       const { vaultKey } = await session.get('vaultKey');
@@ -56,6 +69,14 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     if ((await getSettings()).lockMinutes === NEVER) await rememberKey(key);
   }
 
+  async function unlock(password) {
+    const meta = await getMeta();
+    if (!meta) throw new Error('Vault is not set up');
+    const key = await unlockVaultMeta(password, meta);
+    await noteRev((await readCheck(key, meta)).rev);
+    await startSession(key);
+  }
+
   async function lock() {
     await session.remove(['vaultKey', 'lastActive']);
     await rememberKey(null);
@@ -72,12 +93,17 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
   }
 
   // Throws `refused` unless this computer is on one of `entries` right now (always asks the
-  // network, never the cache). An empty list needs no network.
-  async function requireNetwork(entries, refused) {
+  // network, not the 30-second cache, unless force is false). An empty list needs no network.
+  async function requireNetwork(entries, refused, force = true) {
     if (!entries.length) return;
-    const result = await Promise.resolve(check?.check({ entries, force: true })).catch(() => null);
+    const result = await Promise.resolve(check?.check({ entries, force })).catch(() => null);
     if (result?.allowed === true) return;
     throw new Error(result?.reason === 'not-listed' ? refused : 'AuthPeek couldn\'t check your network. Try again.');
+  }
+
+  // With a whitelist, an outside network changes nothing: not the accounts either.
+  async function requireListed(key, meta, force) {
+    await requireNetwork((await readCheck(key, meta)).policy.entries, EDIT_REFUSED, force);
   }
 
   // The only place an existing vault's whitelist is replaced. The password alone is not enough:
@@ -209,13 +235,7 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
       await startSession(key);
     },
 
-    async unlock(password) {
-      const meta = await getMeta();
-      if (!meta) throw new Error('Vault is not set up');
-      const key = await unlockVaultMeta(password, meta);
-      await noteRev((await readCheck(key, meta)).rev);
-      await startSession(key);
-    },
+    unlock,
 
     async listAccounts(options) {
       return readAll(await requireKey(options));
@@ -223,8 +243,10 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
 
     addAccounts,
 
+    // Also links a site right after a fill, which has just checked the network: the cache will do.
     async updateAccount(id, patch) {
       const key = await requireKey();
+      await requireListed(key, await getMeta(), false);
       const box = (await sync.get(PREFIX + id))[PREFIX + id];
       if (!box) throw new Error('Account not found');
       const account = await decryptJson(key, box);
@@ -232,7 +254,7 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     },
 
     async deleteAccount(id) {
-      await requireKey();
+      await requireListed(await requireKey(), await getMeta(), true);
       await sync.remove(PREFIX + id);
     },
 
@@ -283,11 +305,13 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     changePassword: (oldPassword, newPassword) => serial(async () => {
       const meta = await getMeta();
       const oldKey = await unlockVaultMeta(oldPassword, meta);
-      const accounts = await readAll(oldKey);
       const { policy, rev: old } = await readCheck(oldKey, meta);
       const mark = await noteRev(old, true); // refuses a rolled-back meta instead of re-sealing it
+      await requireListed(oldKey, meta, true);
       const rev = old === 0 ? 0 : mark + 1; // legacy vaults keep the plain check
       const created = await createVaultMeta(newPassword, iterations, policy, rev);
+      const accounts = await readAll(oldKey);
+      if ((await getMeta())?.check?.ct !== meta.check.ct) throw new Error('AuthPeek changed on another computer. Try again.');
       const items = { meta: created.meta };
       for (const a of accounts) items[PREFIX + a.id] = await encryptJson(created.key, a);
       await sync.set(items);
