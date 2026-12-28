@@ -26,9 +26,12 @@ function fakeArea() {
   };
 }
 
+// These tests are about storage; the network rule is in whitelist-lock.test.js.
+const onNetwork = { check: async () => ({ allowed: true, reason: 'ok' }) };
+
 async function newVault(phrase = 'pw-one', wrapSync = (a) => a) {
   const sync = fakeArea();
-  const vault = createVault({ sync: wrapSync(sync), session: fakeArea(), local: fakeArea(), iterations: 1000 });
+  const vault = createVault({ sync: wrapSync(sync), session: fakeArea(), local: fakeArea(), iterations: 1000, check: onNetwork });
   await vault.setup(phrase);
   return { vault, sync };
 }
@@ -187,7 +190,7 @@ async function vaultKey(sync) {
 test('getPolicy({ touch: false }) reads without counting as use, so the idle lock still fires', async () => {
   let t = 1_000_000;
   const session = fakeArea();
-  const vault = createVault({ sync: fakeArea(), session, local: fakeArea(), iterations: 1000, now: () => t });
+  const vault = createVault({ sync: fakeArea(), session, local: fakeArea(), iterations: 1000, check: onNetwork, now: () => t });
   await vault.setup('pw-one'); // lockMinutes defaults to 15
   const started = (await session.get('lastActive')).lastActive;
 
@@ -203,7 +206,7 @@ test('getPolicy({ touch: false }) reads without counting as use, so the idle loc
 test('getPolicy() still counts as use by default', async () => {
   let t = 1_000_000;
   const session = fakeArea();
-  const vault = createVault({ sync: fakeArea(), session, local: fakeArea(), iterations: 1000, now: () => t });
+  const vault = createVault({ sync: fakeArea(), session, local: fakeArea(), iterations: 1000, check: onNetwork, now: () => t });
   await vault.setup('pw-one');
   t += 10 * 60_000;
   await vault.getPolicy();
@@ -215,7 +218,7 @@ test('getPolicy() still counts as use by default', async () => {
 test('a new vault does not inherit an earlier vault rollback mark on this computer', async () => {
   const sync = fakeArea();
   const local = fakeArea();
-  const vault = createVault({ sync, session: fakeArea(), local, iterations: 1000 });
+  const vault = createVault({ sync, session: fakeArea(), local, iterations: 1000, check: onNetwork });
   await vault.setup('pw-one');
   await vault.setPolicy('pw-one', policy);
   await vault.setPolicy('pw-one', { entries: [] }); // the mark is now 2

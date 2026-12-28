@@ -1,14 +1,14 @@
 import { openVault, checkClock, forgetClock } from './lib/codes.js';
 import { NEVER } from './lib/vault.js';
-import { encryptBackup, decryptBackup, MAX_TEXT } from './lib/crypto.js';
+import { encryptBackup, decryptBackup, DEFAULT_ITERATIONS, MAX_TEXT } from './lib/crypto.js';
 import { toOtpauthUri } from './lib/otpauth.js';
 import { DONATE_URL, STORE_URL } from './lib/config.js';
 import { THEMES, applyTheme, syncTheme } from './lib/theme.js';
 import { networkAccess } from './lib/access.js';
 import { netCheck, lookupIps } from './lib/netcheck.js';
 import {
-  statusText, exportRefusal, addEntry, removeEntry, locksOutHere, isUrlEntry, OLD_VERSIONS_WARNING, OLD_VERSIONS_NOTE,
-  OLD_VERSIONS_STILL, URL_ENTRY_WARNING, LIST_LIMIT_TEXT,
+  statusText, exportRefusal, addEntry, removeEntry, locksOutHere, isUrlEntry, suggestEntry, OLD_VERSIONS_WARNING, OLD_VERSIONS_NOTE,
+  OLD_VERSIONS_STILL, URL_ENTRY_WARNING, LIST_LIMIT_TEXT, CHANGE_WARNING, CHANGE_REFUSED, LOCKS_OUT,
 } from './lib/whitelist-ui.js';
 
 const vault = openVault();
@@ -230,7 +230,8 @@ async function refreshLockState() {
 
 async function backupText(password) {
   const accounts = (await vault.listAccounts()).map(({ id, createdAt, ...rest }) => rest);
-  return { text: await encryptBackup(password, accounts), count: accounts.length };
+  const { entries } = await vault.getPolicy(); // the whitelist goes along, so a backup is no way round it
+  return { text: await encryptBackup(password, accounts, DEFAULT_ITERATIONS, entries), count: accounts.length };
 }
 
 // Backups and exports only on a whitelisted network. Asked after the password step,
@@ -343,9 +344,10 @@ function onRestore() {
       if (!pw.value) return error('Enter the password the backup was made with.');
       busy(b, 'Restoring…');
       try {
-        let accounts;
+        let backup;
         try {
-          accounts = await decryptBackup(pw.value, text);
+          backup = await decryptBackup(pw.value, text);
+          await vault.checkRestore(backup); // before anything is set up or unlocked
         } catch (err) {
           return error(/wrong password/i.test(err.message) ? 'That password doesn’t open this backup.' : err.message);
         }
@@ -365,10 +367,16 @@ function onRestore() {
             return error('That isn’t your current AuthPeek password.');
           }
         }
-        const { added, duplicates } = await vault.addAccounts(accounts.map(({ id, createdAt, ...rest }) => rest));
+        let restored;
+        try {
+          restored = await vault.restore({ ...backup, accounts: backup.accounts.map(({ id, createdAt, ...rest }) => rest) });
+        } catch (err) {
+          return error(err.message);
+        }
+        const { added, duplicates, listRestored } = restored;
         m.close();
         const skipped = duplicates ? ` ${plural(duplicates, 'account')} you already had ${duplicates === 1 ? 'was' : 'were'} skipped.` : '';
-        toast(`Restored ${plural(added, 'account')}.${skipped}`);
+        toast(`Restored ${plural(added, 'account')}.${skipped}${listRestored ? ' Its Whitelisted IPs list is on.' : ''}`);
       } finally {
         busy(b, null);
       }
@@ -406,14 +414,15 @@ function onChangePassword() {
 
 // ---------- whitelisted IPs ----------
 // The list lives inside the vault, so it can only be read while unlocked, and every change
-// is saved with the password (vault.setPolicy checks it).
+// is saved with the password, on a whitelisted network (vault.setPolicy checks both; this page
+// only hides what would be refused).
 
 // entries null: not known (locked). rev: the list's revision (above 0 once it was ever used).
 // mine: this computer's IPs from the one-off lookup made while the list is empty.
 const wl = { entries: null, ips: [], rev: 0, render: 0, mine: null };
 const MINE_MS = 30_000; // like the network check's cache
 
-function renderEntries(entries) {
+function renderEntries(entries, editable) {
   const list = $('#wl-list');
   list.replaceChildren();
   for (const e of entries) {
@@ -435,7 +444,8 @@ function renderEntries(entries) {
     x.setAttribute('aria-label', `Remove ${e.value}`);
     x.title = 'Remove';
     x.addEventListener('click', () => onRemoveEntry(e.value));
-    li.append(text, x);
+    li.append(text);
+    if (editable) li.append(x);
     list.append(li);
   }
 }
@@ -461,16 +471,20 @@ function showWhitelist(access) {
   wl.ips = access.ips;
   wl.rev = access.rev;
   const status = $('#wl-status');
-  status.textContent = statusText(access);
+  // Off the listed networks the list can be read but not changed.
+  const editable = access.allowed || access.entries.length === 0;
+  status.textContent = editable ? statusText(access) : `${statusText(access).replace(/\.$/, '')}. ${CHANGE_REFUSED}`;
   status.classList.toggle('warn', !access.allowed);
-  renderEntries(access.entries);
+  renderEntries(access.entries, editable);
+  $('#form-wl').hidden = !editable;
+  $('#btn-wl-clear').hidden = !editable;
   // The list and "Turn off…": while there are entries, and while the list was rolled back
   // (turning it off then saves a fresh, empty list with one password).
   $('#wl-list-row').hidden = access.entries.length === 0 && access.reason !== 'rolled-back';
   // Once the list was used (rev above 0), AuthPeek before 1.3 can't unlock, even with it empty.
   $('#wl-old').textContent = OLD_VERSIONS_NOTE;
   $('#wl-old').hidden = !(access.rev > 0);
-  const mine = access.ips[0];
+  const mine = suggestEntry(access.ips);
   $('#btn-wl-mine').hidden = !mine || access.entries.some((e) => e.value === mine);
 }
 
@@ -550,14 +564,13 @@ async function onAddEntry(e) {
     setMsg(error, err.message, 'error');
     return $('#wl-value').focus();
   }
+  // The vault refuses this too; said here before asking for the password.
+  if (wl.entries && locksOutHere(next, wl.ips)) return setMsg(error, `${LOCKS_OUT} (${wl.ips.join(', ')})`, 'error');
   setMsg(error, '');
-  const warnings = [];
+  const warnings = [CHANGE_WARNING];
   // An https:// address that also opens from outside would make every network "whitelisted".
   if (isUrlEntry(value)) warnings.push(URL_ENTRY_WARNING);
   if (!(wl.rev > 0)) warnings.push(OLD_VERSIONS_WARNING); // the first time the list is used
-  if (wl.entries && locksOutHere(next, wl.ips)) {
-    warnings.push(`This computer's IP (${wl.ips.join(', ')}) isn't on the list, so codes will be hidden here once you save.`);
-  }
   const saved = await saveWhitelist({
     title: 'Add to Whitelisted IPs',
     intro: `Add ${value.trim()}? Codes will only be shown, filled, shared and exported on the networks in this list.`,
@@ -664,7 +677,7 @@ $('#btn-wl-unlock').addEventListener('click', async () => {
   if (pw != null) await renderWhitelist();
 });
 $('#btn-wl-mine').addEventListener('click', () => {
-  $('#wl-value').value = wl.ips[0] || '';
+  $('#wl-value').value = suggestEntry(wl.ips);
   setMsg($('#wl-error'), '');
   $('#wl-note').focus();
 });

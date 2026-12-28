@@ -262,7 +262,7 @@ test('a password change elsewhere also invalidates a saved "never ask" key', asy
 
 test('settings have defaults and can be changed', async () => {
   const { vault } = setup();
-  assert.deepEqual(await vault.getSettings(), { autoFill: true, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' });
+  assert.deepEqual(await vault.getSettings(), { autoFill: false, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' });
   await vault.saveSettings({ autoSubmit: true });
   assert.equal((await vault.getSettings()).autoSubmit, true);
 });
@@ -274,6 +274,6 @@ test('the theme follows the system until one is chosen', async () => {
   assert.equal((await vault.getSettings()).theme, 'dark');
   // Settings saved before there was a theme still read as System.
   const { sync, vault: older } = setup();
-  await sync.set({ settings: { autoFill: false } });
+  await sync.set({ settings: { autoFill: true } });
   assert.equal((await older.getSettings()).theme, 'system');
 });

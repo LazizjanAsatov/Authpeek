@@ -33,7 +33,7 @@
         <h2>Auto-fill</h2>
         <div class="group">
           <label class="row">
-            <span class="row-text"><b>Fill codes automatically</b><small>On linked sites, the code goes in as soon as the page asks for it.</small></span>
+            <span class="row-text"><b>Fill codes automatically</b><small>Off unless you turn it on. On linked sites, the code then goes in as soon as the page asks for it.</small></span>
             <input type="checkbox" class="switch" id="set-autofill">
           </label>
           <label class="row">
@@ -49,7 +49,7 @@
 
       <section id="whitelist">
         <h2>Whitelisted IPs</h2>
-        <p class="section-note">Codes are only shown, filled, shared and exported while this computer is on a network you list here. Leave the list empty to use codes anywhere. To prove you're on the network, AuthPeek asks Cloudflare for this computer's public IP. For an internal network, add an https:// address on your own domain that only works inside it, such as your intranet (by name, not by IP address). Only add an address that does NOT open from outside your network (from home, or on mobile data). If it opens anywhere, codes will show anywhere. Every change needs your AuthPeek password, and the list syncs to your other computers.</p>
+        <p class="section-note">Codes are only shown, filled, shared and exported while this computer is on a network you list here. Leave the list empty to use codes anywhere. To prove you're on the network, AuthPeek asks Cloudflare for this computer's public IP. For an internal network, add an https:// address on your own domain that only works inside it, such as your intranet (by name, not by IP address). Only add an address that does NOT open from outside your network (from home, or on mobile data). If it opens anywhere, codes will show anywhere. Every change needs your AuthPeek password and a computer that is on the list right now, so nobody can add their own IP from outside. If all your listed addresses change, nobody can open these codes again: list a second network, and keep each site's recovery codes. The list syncs to your other computers and goes along in backups.</p>
         <div class="group">
           <div class="row">
             <span class="row-text"><b>Status</b><small id="wl-status" role="status" aria-live="polite">Checking…</small><small class="wl-old" id="wl-old" hidden></small></span>

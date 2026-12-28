@@ -20,8 +20,9 @@ no servers.
 
 Every 2-step login goes the same way: find your phone, unlock it, open the authenticator, scroll
 to the right account, read six digits, type them before the timer runs out. AuthPeek does that
-last part for you. You link an account to a site once, and from then on the code is in the box
-before you'd have found your phone.
+last part for you. You link an account to a site once, and from then on one click fills the code.
+Turn on **Fill codes automatically** in Settings (off by default) and it's in the box before you'd
+have found your phone.
 
 ## What it does
 
@@ -64,8 +65,10 @@ light and dark themes, and export to standard `otpauth://` links whenever you wa
   and the page hasn't already sent it.
 - **Whitelisted IPs.** Settings → Whitelisted IPs: list your office or VPN addresses (or an internal
   https:// address), and codes are shown, filled, copied, shared and exported only on those networks.
-  Every change needs your password, the list syncs encrypted with your accounts, and if the network
-  can't be checked, codes stay hidden.
+  The list can only be changed or turned off from a network on it, with your password, so nobody can
+  add their own IP from outside. It syncs encrypted with your accounts, goes along in backups, and if
+  the network can't be checked, codes stay hidden. If every listed address changes, the codes can't be
+  opened again: list a second network and keep each site's recovery codes.
 - **Codes only go to the site they're for.** Auto-fill, the popup, the right-click menu and
   Alt+Shift+O name the site with every code, and a page on any other site, such as an embedded frame,
   refuses it.

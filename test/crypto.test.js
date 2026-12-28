@@ -45,7 +45,7 @@ test('backups round-trip with the password and fail without it', async () => {
   const parsed = JSON.parse(text);
   assert.equal(parsed.format, 'authpeek-backup');
   assert.ok(!text.includes('JBSWY3DPEHPK3PXP'));
-  assert.deepEqual(await decryptBackup('backup pw', text), accounts);
+  assert.deepEqual(await decryptBackup('backup pw', text), { accounts, entries: [] });
   await assert.rejects(decryptBackup('nope', text), /wrong password/i);
   await assert.rejects(decryptBackup('backup pw', '{"hello":1}'), /not an AuthPeek backup/i);
 });
@@ -54,5 +54,5 @@ test('backups made before the AuthPeek rename still restore', async () => {
   const accounts = [{ issuer: 'GitHub', label: 'me', secret: 'JBSWY3DPEHPK3PXP' }];
   const old = JSON.parse(await encryptBackup('pw', accounts, FAST));
   old.format = 'otp-autofill-backup';
-  assert.deepEqual(await decryptBackup('pw', JSON.stringify(old)), accounts);
+  assert.deepEqual(await decryptBackup('pw', JSON.stringify(old)), { accounts, entries: [] });
 });

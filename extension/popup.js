@@ -36,6 +36,7 @@ const state = {
   // Whitelisted IPs: codes are only made while this says allowed (fails closed until checked).
   access: { allowed: false, reason: 'error', ips: [] },
   accessAt: 0,
+  autoFill: false, // "Fill codes automatically" (off by default), read when the list opens
   recentFill: null, // the refusal (attempts.canAutoFill) when the page's account can't be auto-filled now
 };
 
@@ -379,7 +380,7 @@ function renderPage() {
   if (!items.length) {
     const hint = document.createElement('p');
     hint.className = 'page-head';
-    hint.textContent = 'Choose Fill on an account below. It will be filled automatically here next time.';
+    hint.textContent = `Choose Fill on an account below. ${state.autoFill ? 'It will be filled automatically here next time.' : 'AuthPeek will offer it here next time.'}`;
     box.append(hint);
   }
   box.hidden = false;
@@ -652,6 +653,7 @@ async function showList() {
     if (!(await vault.isUnlocked())) return show('unlock');
     throw err;
   }
+  state.autoFill = (await vault.getSettings()).autoFill;
   await checkAccess(); // on every open, before any code is made
   if (lockedOut()) return;
   await refreshCodes();
@@ -734,7 +736,7 @@ function describeImport({ added, duplicates }, { skipped = 0, batch = null, acco
   const parts = [];
   if (added === 1 && accounts.length === 1) parts.push(`Added ${displayName(accounts[0])}.`);
   else if (added) parts.push(`Added ${added} accounts.`);
-  if (added === 1 && linkHost) parts.push(`It will auto-fill on ${siteForHost(linkHost)}.`);
+  if (added === 1 && linkHost) parts.push(`${state.autoFill ? 'It will auto-fill on' : 'Linked to'} ${siteForHost(linkHost)}.`);
   if (duplicates) parts.push(`${duplicates} ${duplicates === 1 ? 'was' : 'were'} already saved.`);
   if (skipped) parts.push(`${skipped} counter-based ${skipped === 1 ? 'account isn’t' : 'accounts aren’t'} supported and ${skipped === 1 ? 'was' : 'were'} skipped.`);
   return parts.join(' ');
@@ -900,7 +902,7 @@ function renderEditSites() {
     chip.append(site);
     const x = document.createElement('button');
     x.type = 'button';
-    x.setAttribute('aria-label', `Stop auto-fill on ${site}`);
+    x.setAttribute('aria-label', `Unlink ${site}`);
     x.textContent = '×';
     x.addEventListener('click', () => {
       a.sites = a.sites.filter((s) => s !== site);
@@ -913,7 +915,7 @@ function renderEditSites() {
   const linkBtn = $('#btn-link-site');
   const site = state.host && siteForHost(state.host);
   linkBtn.hidden = !site || a.sites.includes(site);
-  if (site) linkBtn.textContent = `Auto-fill on ${site}`;
+  if (site) linkBtn.textContent = `Link ${site}`;
 }
 
 function renderEditUsernames() {

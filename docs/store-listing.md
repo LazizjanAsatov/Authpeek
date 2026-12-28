@@ -22,7 +22,8 @@ Add accounts
 • Import from Google Authenticator™ with its Transfer accounts QR
 
 Auto-fill
-• On linked sites the field is filled the moment the page asks, whether it is one box or six
+• One click fills the code, whether the page has one box or six
+• Want it hands-free? Turn on "Fill codes automatically" in Settings (off by default) and linked sites are filled the moment they ask
 • Two accounts on one site? AuthPeek picks the one matching the username you signed in with, or asks
 • Shortcut Alt+Shift+O, or right-click any box and choose AuthPeek
 • Type to search by service, account, site or initials ("aws"); pin the ones you use most
@@ -60,7 +61,7 @@ so it isn't in its keyword count; re-count if you merge them: it adds 4 uses of 
 
 What's new in 1.3
 • No more lockout loops: if a site rejects a code and reloads, AuthPeek no longer fills it again and again. It fills once per account and site in 10 minutes, then shows a small card that offers the code, filled with one click.
-• Whitelisted IPs: show, fill, share and export codes only on the networks you list (office, VPN, or an internal https:// address). Every change needs your password; if the network can't be checked, codes stay hidden.
+• Whitelisted IPs: show, fill, share and export codes only on the networks you list (office, VPN, or an internal https:// address). The list can only be changed from a network on it, with your password; if the network can't be checked, codes stay hidden.
 • Fills go only to the site they were picked for, never to an embedded frame from another site.
 • Rewritten privacy policy and new terms of use.
 

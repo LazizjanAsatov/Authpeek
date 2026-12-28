@@ -14,8 +14,10 @@
 //                   means an old meta was put back (rolled back). Cleared when a new vault is set up.
 // (Other modules keep their own session keys: the network check cache, fill records, typed usernames.)
 import { createVaultMeta, unlockVaultMeta, readCheck, sealCheck, validPolicy, encryptJson, decryptJson, DEFAULT_ITERATIONS } from './crypto.js';
+import { CHANGE_REFUSED, LOCKS_OUT, RESTORE_REFUSED } from './whitelist-ui.js';
 
-const DEFAULT_SETTINGS = { autoFill: true, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' };
+// autoFill is off until the user turns it on: no code goes into a page unasked.
+const DEFAULT_SETTINGS = { autoFill: false, autoSubmit: false, lockMinutes: 15, clockCheck: true, theme: 'system' };
 const PREFIX = 'acct:';
 // lockMinutes: > 0 lock after that many idle minutes, 0 when Chrome closes, NEVER keep unlocked.
 export const NEVER = -1;
@@ -25,7 +27,8 @@ const byName = (a, b) =>
   a.issuer.localeCompare(b.issuer, undefined, { sensitivity: 'base' }) ||
   a.label.localeCompare(b.label, undefined, { sensitivity: 'base' });
 
-export function createVault({ sync, session, local = null, iterations = DEFAULT_ITERATIONS, now = Date.now }) {
+// check: the network check (netcheck.js). Without one, a whitelist can't be set or changed.
+export function createVault({ sync, session, local = null, iterations = DEFAULT_ITERATIONS, now = Date.now, check = null }) {
   async function getMeta() {
     return (await sync.get('meta')).meta || null;
   }
@@ -68,7 +71,33 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     return Math.max(rev, mark);
   }
 
-  // setPolicy and changePassword rewrite meta, so they run one at a time.
+  // Throws `refused` unless this computer is on one of `entries` right now (always asks the
+  // network, never the cache). An empty list needs no network.
+  async function requireNetwork(entries, refused) {
+    if (!entries.length) return;
+    const result = await Promise.resolve(check?.check({ entries, force: true })).catch(() => null);
+    if (result?.allowed === true) return;
+    throw new Error(result?.reason === 'not-listed' ? refused : 'AuthPeek couldn\'t check your network. Try again.');
+  }
+
+  // The only place an existing vault's whitelist is replaced. The password alone is not enough:
+  // it also opens the codes, so whoever has it could add their own IP. This computer must be on
+  // the current list (also when that list was rolled back), and on the new one, because a list
+  // nobody is on could never be changed again.
+  async function writePolicy(key, meta, policy) {
+    const current = await readCheck(key, meta);
+    await requireNetwork(current.policy.entries, CHANGE_REFUSED);
+    await requireNetwork(policy.entries, LOCKS_OUT);
+    const latest = await getMeta(); // the checks take a moment; another computer may have synced
+    if (latest?.check?.ct !== meta.check.ct || latest.salt !== meta.salt) {
+      throw new Error('The list changed on another computer. Try again.');
+    }
+    const rev = (await noteRev(current.rev)) + 1;
+    await sync.set({ meta: { ...latest, check: await sealCheck(key, policy, rev) } });
+    await noteRev(rev);
+  }
+
+  // setPolicy, restore and changePassword rewrite meta, so they run one at a time.
   let queue = Promise.resolve();
   const serial = (fn) => {
     const run = queue.then(fn);
@@ -139,6 +168,23 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
     await sync.set(items);
   }
 
+  async function addAccounts(list) {
+    const key = await requireKey();
+    const existing = new Set((await readAll(key)).map((a) => a.secret));
+    const fresh = [];
+    let duplicates = 0;
+    for (const a of list) {
+      if (existing.has(a.secret)) {
+        duplicates++;
+        continue;
+      }
+      existing.add(a.secret);
+      fresh.push({ sites: [], ...a, id: newId(), createdAt: now() });
+    }
+    await writeAccounts(key, fresh);
+    return { added: fresh.length, duplicates };
+  }
+
   return {
     getSettings,
     saveSettings,
@@ -175,22 +221,7 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
       return readAll(await requireKey(options));
     },
 
-    async addAccounts(list) {
-      const key = await requireKey();
-      const existing = new Set((await readAll(key)).map((a) => a.secret));
-      const fresh = [];
-      let duplicates = 0;
-      for (const a of list) {
-        if (existing.has(a.secret)) {
-          duplicates++;
-          continue;
-        }
-        existing.add(a.secret);
-        fresh.push({ sites: [], ...a, id: newId(), createdAt: now() });
-      }
-      await writeAccounts(key, fresh);
-      return { added: fresh.length, duplicates };
-    },
+    addAccounts,
 
     async updateAccount(id, patch) {
       const key = await requireKey();
@@ -217,7 +248,8 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
       return { entries: policy.entries, rev };
     },
 
-    // The whitelist lives inside the encrypted check, so it can't be edited or removed without the key.
+    // The whitelist lives inside the encrypted check, so it can't be edited or removed without the key,
+    // and writePolicy only changes it on a whitelisted network.
     setPolicy: (password, policy) => serial(async () => {
       if (!validPolicy(policy)) throw new Error('Invalid policy');
       const meta = await getMeta();
@@ -227,10 +259,25 @@ export function createVault({ sync, session, local = null, iterations = DEFAULT_
       if (!fresh || fresh.salt !== meta.salt || fresh.iterations !== meta.iterations) {
         throw new Error('Your password changed on another computer. Try again.');
       }
-      const rev = (await noteRev((await readCheck(key, fresh)).rev)) + 1;
-      await sync.set({ meta: { ...fresh, check: await sealCheck(key, policy, rev) } });
-      await noteRev(rev);
+      await writePolicy(key, fresh, policy);
       await startSession(key);
+    }),
+
+    // A backup made with a whitelist only restores on one of its networks. Asked before a new
+    // vault is set up for it; restore() asks again itself.
+    checkRestore: ({ entries }) => requireNetwork(entries, RESTORE_REFUSED),
+
+    // Adds a decrypted backup ({ accounts, entries }) to the unlocked vault. Its whitelist comes
+    // along (before the accounts do) unless this vault already has one, which then stays.
+    restore: ({ accounts, entries }) => serial(async () => {
+      await requireNetwork(entries, RESTORE_REFUSED);
+      const key = await requireKey();
+      const meta = await getMeta();
+      const { policy, rev } = await readCheck(key, meta);
+      await noteRev(rev, true);
+      const listRestored = entries.length > 0 && policy.entries.length === 0;
+      if (listRestored) await writePolicy(key, meta, { entries });
+      return { ...(await addAccounts(accounts)), listRestored };
     }),
 
     changePassword: (oldPassword, newPassword) => serial(async () => {

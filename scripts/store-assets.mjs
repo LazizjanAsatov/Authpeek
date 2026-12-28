@@ -110,6 +110,7 @@ try {
     const { openVault } = await import('./lib/codes.js');
     const vault = openVault();
     await vault.setup(pw);
+    await vault.saveSettings({ autoFill: true }); // off by default; the captures show it at work
     await vault.addAccounts(accounts);
     // The share notice is shown once; the screenshot is of the link itself.
     await chrome.storage.local.set({ shareNoticeSeen: true });
