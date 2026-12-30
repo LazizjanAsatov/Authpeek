@@ -81,9 +81,9 @@ light and dark themes, and export to standard `otpauth://` links whenever you wa
 
 ## Install
 
-**Chrome Web Store:** in review; the link will be here once it's live.
+**Chrome Web Store:** [add AuthPeek to Chrome](https://chromewebstore.google.com/detail/ndoofjclomipogobaconbipniacnlpie).
 
-**From source**, today:
+**From source:**
 
 1. Download this repository (Code → Download ZIP) and unzip it.
 2. Open `chrome://extensions` and switch on **Developer mode** (top right).
