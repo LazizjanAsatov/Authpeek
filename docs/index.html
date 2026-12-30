@@ -25,7 +25,7 @@
   <link rel="icon" href="icon128.png">
   <link rel="preload" href="fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="common.css">
-  <!-- Add "installUrl": "<Chrome Web Store URL>" to the JSON-LD below once the listing is live. No aggregateRating until real ratings exist. -->
+  <!-- No aggregateRating until real ratings exist. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -38,6 +38,7 @@
     "dateModified": "2026-11-25",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "url": "https://lazizjanasatov.github.io/Authpeek/",
+    "installUrl": "https://chromewebstore.google.com/detail/ndoofjclomipogobaconbipniacnlpie",
     "image": "https://lazizjanasatov.github.io/Authpeek/screenshots/autofill.png",
     "author": { "@type": "Person", "name": "Lazizjan Asatov", "url": "https://github.com/LazizjanAsatov" },
     "license": "https://github.com/LazizjanAsatov/Authpeek/blob/main/LICENSE",
@@ -107,8 +108,6 @@
     figcaption b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 16px; letter-spacing: -0.01em; }
     .also { padding: 22px 26px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--slate); max-width: none; font-size: 15px; }
 
-    .status { justify-self: start; padding: 8px 16px 8px 14px; border-radius: 18px; background: var(--amber-wash); color: var(--ink-2); font-size: 14.5px; }
-    .status::before { content: ''; display: inline-block; vertical-align: 1px; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 25%, transparent); }
     ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
     ol.steps li {
       counter-increment: step; position: relative; padding: 14px 18px 14px 58px; color: var(--ink-2);
@@ -212,7 +211,7 @@
       <h1>2-step verification codes in Chrome, one click from the login page.</h1>
       <p class="tagline">An authenticator that lives in your browser: the same 6-digit codes as Google Authenticator™, filled into login pages with one click, or by themselves if you turn that on. Encrypted with your password, synced with your Google account, no servers.</p>
       <div class="actions">
-        <a class="btn lg primary" href="https://github.com/LazizjanAsatov/Authpeek#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Install</a>
+        <a class="btn lg primary" href="https://chromewebstore.google.com/detail/ndoofjclomipogobaconbipniacnlpie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Install</a>
         <a class="btn lg" href="https://github.com/LazizjanAsatov/Authpeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5l-3 14"/></svg>Source on GitHub</a>
       </div>
     </div>
@@ -254,8 +253,8 @@
     <section class="split">
       <h2>Install</h2>
       <div class="body">
-      <p class="status"><b>Chrome Web Store:</b> in review; the link will be here once it's live.</p>
-      <p><b>From source</b>, today:</p>
+      <p><b>Chrome Web Store:</b> <a href="https://chromewebstore.google.com/detail/ndoofjclomipogobaconbipniacnlpie">add AuthPeek to Chrome</a>.</p>
+      <p><b>From source:</b></p>
       <ol class="steps">
         <li><a href="https://github.com/LazizjanAsatov/Authpeek/archive/refs/heads/main.zip">Download the repository</a> and unzip it.</li>
         <li>Open <code>chrome://extensions</code> and switch on <b>Developer mode</b> (top right).</li>
